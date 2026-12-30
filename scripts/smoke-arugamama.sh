@@ -64,7 +64,18 @@ PY
 # На медленном эмуляторе зависает лаунчер: его системное окно не относится к приложению.
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure anr_show_background 0
-sleep 20
+# Сразу после загрузки сервисы Google обновляются и роняют зависимые процессы: ждём, пока их PID не меняется минуту.
+gms() { adb shell pidof com.google.android.gms.persistent || true; }
+if adb shell pm list packages | grep -q "^package:com.google.android.gms"; then
+  prev=""; same=0
+  for _ in $(seq 1 30); do
+    now=$(gms); if [[ -n "$now" && "$now" == "$prev" ]]; then same=$((same + 1)); else same=0; fi
+    prev="$now"; [[ $same -ge 6 ]] && break; sleep 10
+  done
+  echo "сервисы Google: PID $prev, стабильны $((same * 10)) с"
+else
+  sleep 15
+fi
 adb install -r "$1"
 adb logcat -c
 adb shell am start -W -n "$PKG/.MainActivity" >/dev/null

@@ -81,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        attempt: [1, 2]
+        target: [default, google_apis]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -96,7 +96,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: ${{ matrix.target }}
           arch: x86_64
           profile: pixel_6
           disable-animations: true
@@ -107,6 +107,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-${{ matrix.attempt }}
+          name: smoke-${{ matrix.target }}
           path: builds/smoke/
           retention-days: 7
