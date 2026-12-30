@@ -11,6 +11,12 @@ dump() {
   adb shell rm -f /sdcard/ui.xml
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/ui.xml > "$UI" 2>/dev/null || true
+  if grep -q "Launcher isn't responding" "$UI"; then
+    echo "закрываю системное окно лаунчера"
+    adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+    adb shell am force-stop com.google.android.apps.nexuslauncher || true
+    adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+  fi
 }
 texts() { python3 - "$UI" <<'PY'
 import re,sys
@@ -51,9 +57,13 @@ PY
   done
   fail "нет кнопки: $1"
 }
+# На медленном эмуляторе зависает лаунчер: его системное окно не относится к приложению.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure anr_show_background 0
+sleep 20
 adb install -r "$1"
 adb logcat -c
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
 wait_text "Начать сразу"; shot 1-intro
 tap_text "Начать сразу"; wait_text "Мысль крутится"; shot 2-home
 tap_text "Мысль крутится"; wait_text "Что крутится в голове"
@@ -76,7 +86,7 @@ tap_text "Начать"; wait_text "Мысль вернулась"; wait_text "Z
 tap_text "Сделал"; tap_text "Ещё одно дело"; wait_text "Убрать лишнее"; shot 4c-own
 tap_text "Разное"; tap_text "Посуда"; tap_text "Начать"; wait_text "Мысль вернулась"; shot 5-work
 adb shell am force-stop "$PKG"; sleep 1
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
+adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
 wait_text "Идёт дело: посуда"; shot 6-restored
 tap_text "行 Практики"; wait_text "Вольный сад"; adb shell input keyevent 4; wait_text "Идёт дело"; shot 7-back
 adb shell pidof "$PKG" >/dev/null
