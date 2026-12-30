@@ -28,7 +28,11 @@ fail() {
   adb logcat -d > "$OUT/logcat.txt" || true
   echo "::error::$1"
   echo "На экране: $(texts || true)"
-  grep -E "FATAL|chromium.*(CONSOLE|Error)|ReactNativeJS" "$OUT/logcat.txt" | tail -20 || true
+  echo "Процесс приложения: $(adb shell pidof "$PKG" || echo нет)"
+  adb shell dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity" | head -4 || true
+  adb logcat -b crash -d | tail -40 || true
+  adb logcat -b events -d | grep -E "am_crash|am_anr|am_kill|am_proc_died|wm_(finish|destroy|stop|pause|on_).*(arugamama|Launcher)" | tail -30 || true
+  grep -E "FATAL|Fatal signal|has died|lowmemorykiller|chromium.*(CONSOLE|Error)|ReactNativeJS" "$OUT/logcat.txt" | tail -25 || true
   exit 1
 }
 wait_text() {
