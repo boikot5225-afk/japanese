@@ -5,21 +5,51 @@ PKG=com.bulat.arugamama
 OUT=builds/smoke
 mkdir -p "$OUT"
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null || true; }
+UI="$OUT/ui.xml"
+# Сначала сохраняем дерево экрана в файл: обрыв канала не должен ронять проверку.
+dump() {
+  adb shell rm -f /sdcard/ui.xml
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/ui.xml > "$UI" 2>/dev/null || true
+}
+texts() { python3 - "$UI" <<'PY'
+import re,sys
+print(" | ".join(t for t in re.findall(r'(?:text|content-desc)="([^"]+)"', open(sys.argv[1], encoding="utf8").read())))
+PY
+}
+fail() {
+  shot fail || true
+  adb logcat -d > "$OUT/logcat.txt" || true
+  echo "::error::$1"
+  echo "На экране: $(texts || true)"
+  grep -E "FATAL|chromium.*(CONSOLE|Error)|ReactNativeJS" "$OUT/logcat.txt" | tail -20 || true
+  exit 1
+}
 wait_text() {
-  for _ in $(seq 1 30); do
-    if dump | grep -q "$1"; then echo "найдено: $1"; return 0; fi
+  for _ in $(seq 1 25); do
+    dump
+    if grep -qF "$1" "$UI"; then echo "найдено: $1"; return 0; fi
     sleep 2
   done
-  shot "fail"; adb logcat -d | tail -200 > "$OUT/logcat.txt"
-  echo "::error::не найден текст: $1"; return 1
+  fail "не найден текст: $1"
 }
 tap_text() {
-  local b
-  b=$(dump | tr '>' '\n' | grep "text=\"$1" | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]*' | tr '\n' ' ')
-  read -r x1 y1 x2 y2 <<< "$b"
-  adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
-  sleep 2
+  local xy=""
+  for _ in $(seq 1 8); do
+    dump
+    xy=$(python3 - "$UI" "$1" <<'PY'
+import re,sys
+for node in re.findall(r"<node[^>]*>", open(sys.argv[1], encoding="utf8").read()):
+    if f'text="{sys.argv[2]}"' in node:
+        x1,y1,x2,y2 = map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', node).groups())
+        if x2 > x1 and y2 > y1:
+            print((x1+x2)//2, (y1+y2)//2); break
+PY
+)
+    if [[ -n "$xy" ]]; then echo "нажатие: $1 ($xy)"; adb shell input tap $xy; sleep 2; return 0; fi
+    sleep 1
+  done
+  fail "нет кнопки: $1"
 }
 adb install -r "$1"
 adb logcat -c
@@ -38,5 +68,5 @@ wait_text "Идёт дело: посуда"; shot 6-restored
 tap_text "Практики"; wait_text "Вольный сад"; adb shell input keyevent 4; wait_text "Идёт дело"
 adb shell pidof "$PKG" >/dev/null
 adb logcat -d > "$OUT/logcat.txt"
-! grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|error)" "$OUT/logcat.txt"
+if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|error)|chromium.*Uncaught" "$OUT/logcat.txt"; then fail "ошибка в журнале"; fi
 echo "::notice::Эмулятор: запуск, рисование, сохранение и кнопка «Назад» работают"
