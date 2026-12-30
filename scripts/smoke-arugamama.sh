@@ -65,7 +65,7 @@ tap_text "Посуда"; tap_text "Начать"; wait_text "Мысль верн
 adb shell am force-stop "$PKG"; sleep 1
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 wait_text "Идёт дело: посуда"; shot 6-restored
-tap_text "Практики"; wait_text "Вольный сад"; adb shell input keyevent 4; wait_text "Идёт дело"
+tap_text "行 Практики"; wait_text "Вольный сад"; adb shell input keyevent 4; wait_text "Идёт дело"; shot 7-back
 adb shell pidof "$PKG" >/dev/null
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|error)|chromium.*Uncaught" "$OUT/logcat.txt"; then fail "ошибка в журнале"; fi

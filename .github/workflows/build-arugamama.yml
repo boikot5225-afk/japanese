@@ -59,7 +59,7 @@ jobs:
           mkdir -p builds
           cp android/app/build/outputs/apk/release/app-release.apk builds/Arugamama-1.0.0.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          "$AAPT" dump badging builds/Arugamama-1.0.0.apk | tee builds/badging.txt | head -5
+          "$AAPT" dump badging builds/Arugamama-1.0.0.apk | tee builds/badging.txt | grep -E "^package|uses-permission|sdkVersion"
           grep -q "package: name='com.bulat.arugamama'" builds/badging.txt
           ! grep -q "android.permission.INTERNET'" builds/badging.txt
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
