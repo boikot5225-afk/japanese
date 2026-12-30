@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Аругамама</title>
+<style>
+:root{color-scheme:light;--sand:#e6e4dc;--card:#f3f1ea;--ink:#1d2418;--soft:#525a4b;--rule:#c9c6ba;--moss:#3c5530;--moss2:#4f6e3e;--ln:#6d8a5c;--pale:#f5f3ea;--vio:#4a35b8;--viobg:#ddd6ff;--st:0px;--sb:0px}
+:root.dark{color-scheme:dark;--sand:#2b2d29;--card:#363933;--ink:#eceae0;--soft:#b4b8a9;--rule:#4b4f46;--moss:#1b2915;--moss2:#2a3d20;--ln:#4c6540;--pale:#e4e6d6;--vio:#bfb0ff;--viobg:#463b80}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{margin:0;background:var(--sand);color:var(--ink);font:16px/1.48 Roboto,"Noto Sans",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#app{height:100%;display:flex;flex-direction:column;padding-top:var(--st)}
+#view{flex:1;min-height:0;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(.93)}
+:focus-visible{outline:3px solid #8d78f0;outline-offset:2px}
+h1{font-size:28px;line-height:1.12;font-weight:600;margin:0;text-wrap:balance}
+h2{font-size:21px;line-height:1.2;font-weight:600;margin:0}
+p{margin:0}.soft{color:var(--soft)}
+[lang=ja]{font-family:"Noto Serif CJK JP","Noto Serif JP",serif}
+.page{overflow-y:auto;padding:14px 20px 28px;flex:1;width:100%;max-width:760px;margin:0 auto}
+.page>*+*{margin-top:18px}
+.go{background:var(--moss);color:#f5f3ea;border-radius:14px;padding:12px 20px;font-weight:600;min-height:52px}
+.dark .go{background:var(--pale);color:#1d2418}
+.alt{border:1.5px solid var(--ln);border-radius:14px;padding:12px 18px;min-height:52px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>button{flex:1 1 auto}
+/* нижнее меню */
+nav{background:var(--moss);color:#cfd8c3;display:flex;padding:6px 8px calc(6px + var(--sb));flex:none}
+nav button{flex:1;display:grid;justify-items:center;gap:2px;font-size:13px;min-height:54px;align-content:center;border-radius:12px}
+nav b{font:500 21px/1.1 "Noto Serif CJK JP","Noto Serif JP",serif}
+nav .on{background:var(--moss2);color:#fff}
+/* сад */
+.hero{position:relative;flex:1 1 48%;min-height:210px}
+.hero canvas,.wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero .top{position:absolute;z-index:1;left:20px;right:10px;top:8px;display:flex;align-items:center}
+.top b{flex:1;font-size:21px;font-weight:500}
+.home{flex:none;background:var(--moss);color:#f2f4e8;padding:8px 20px 12px;display:grid;gap:10px}
+.home .go{background:var(--pale);color:#1d2418;font-size:18px;min-height:58px}
+.home .alt{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}
+.home .alt span:first-child{font-weight:600}.home .alt span:last-child{color:#cfd8c3;text-align:right}
+/* списки */
+.list{display:grid;border-top:1px solid var(--rule)}
+.list button{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center;text-align:left;padding:13px 0;border-bottom:1px solid var(--rule)}
+.list b{font-weight:600;font-size:18px;display:block}
+.list i{font:500 34px/1 "Noto Serif CJK JP","Noto Serif JP",serif;color:var(--vio);text-align:center}
+.list small{font-size:14px;color:var(--soft);text-align:right;max-width:92px}
+.done i{color:var(--ln)}
+/* урок */
+.word{display:flex;align-items:center;gap:14px;background:var(--viobg);border-radius:18px;padding:16px 18px}
+.word div{flex:1}.word strong{display:block;font-size:clamp(24px,7.4vw,34px);line-height:1.2;font-weight:500}
+.say{width:52px;height:52px;border-radius:50%;background:var(--vio);color:var(--sand);flex:none;display:grid;place-items:center}
+.say svg{width:24px;height:24px}
+.txt{font-size:18px;line-height:1.58}
+.dots{display:flex;gap:6px}.dots i{height:5px;flex:1;border-radius:3px;background:var(--rule)}.dots .on.on{background:var(--vio)}
+.opt{display:grid;gap:10px}.opt button{text-align:left;border:1.5px solid var(--rule);border-radius:14px;padding:13px 16px}
+.opt .yes{background:var(--viobg);border-color:var(--vio);opacity:1}.opt .no{opacity:.6}
+.foot{flex:none;padding:10px 20px calc(14px + var(--sb));width:100%;max-width:760px;margin:0 auto}
+/* практика */
+.bar{display:flex;align-items:center;gap:6px;padding:4px 10px 0 6px;flex:none}
+.bar button{min-width:44px;font-size:15px;padding:0 10px}.bar span{flex:1;font-weight:500;text-align:center}
+.bk{font-size:24px!important}
+.head{padding:6px 20px 10px;flex:none;min-height:118px}.head p{color:var(--soft);margin-top:6px}
+.wrap{position:relative;flex:1;min-height:140px;overflow:hidden}
+.wrap canvas{touch-action:none}
+.panel{background:var(--moss);color:#f2f4e8;padding:8px 20px calc(16px + var(--sb));display:grid;gap:11px;flex:none}
+.panel .go{background:var(--pale);color:#1d2418;flex-grow:2}
+button:disabled{opacity:.42}
+.chips{gap:8px}.chips button{flex:0 0 auto;padding:6px 14px;border-radius:22px;border:1.5px solid var(--ln)}
+.on.on{background:#d9d1ff;color:#241a5e;border-color:#d9d1ff}
+.scr{flex-wrap:nowrap;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none}
+.deed{display:flex;align-items:center;gap:14px;font-size:24px;font-weight:600;min-height:44px}
+.deed>:last-child{margin-left:auto;font-size:16px;font-weight:400;white-space:nowrap}
+.press{transform:scale(.95);filter:brightness(1.2)}
+#pen{position:fixed;left:0;top:0;width:92px;height:92px;pointer-events:none;opacity:0;z-index:9;transition:transform .6s cubic-bezier(.4,0,.2,1),opacity .3s}
+.wx{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wx button{background:var(--card);border-radius:18px;padding:16px 10px;display:grid;justify-items:center;gap:4px}
+.wx b{font:500 38px/1.15 "Noto Serif CJK JP","Noto Serif JP",serif;color:var(--vio)}
+.big{font:500 clamp(74px,24vw,128px)/1.1 "Noto Serif CJK JP","Noto Serif JP",serif;text-align:center;color:var(--vio)}
+.mid{text-align:center;flex:1;display:grid;align-content:center;gap:10px;padding:0 24px;max-width:620px;margin:0 auto}
+.mid .txt{margin-top:8px}
+.day{font-size:14px;color:var(--soft);font-weight:600;margin:18px 0 4px}
+.log div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule);font-size:18px}
+.log div>:last-child{font-size:14px;color:var(--soft);flex:none}
+.add{display:flex;gap:8px}.add input{flex:1;background:var(--card);border:1.5px solid var(--rule);border-radius:14px;padding:10px 14px;min-height:50px;user-select:text;-webkit-user-select:text}
+.set{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--rule)}
+.set em{font-style:normal;color:var(--vio);font-weight:600;flex:none}
+@media(orientation:landscape) and (max-height:560px){
+ .prac{display:grid!important;grid-template:auto auto 1fr/minmax(0,1fr) minmax(280px,38vw)}.prac .bar,.prac .head,.prac .panel{grid-column:2}.prac .head{min-height:0}.prac .wrap{grid-column:1;grid-row:1/4}.prac .panel{align-content:center}
+ .homev{flex-direction:row!important}.home{width:42vw;align-content:center}.hero{min-height:0}h1{font-size:23px}nav button{min-height:44px;grid-auto-flow:column;gap:8px}}
+@media(min-width:760px) and (min-height:700px){.home,.panel{padding-inline:max(20px,calc(50vw - 380px))}.head{padding-inline:max(20px,calc(50vw - 380px))}.home{grid-template-columns:1fr 1fr}.home .go,.home .now{grid-column:1/-1}.wx{grid-template-columns:repeat(3,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app"><main id="view"></main><nav id="nav"></nav></div>
+<svg id="pen" viewBox="0 0 92 92" aria-hidden="true"><path d="M2 2l5 15 10-10z" fill="#4a35b8"/><path d="M7 17L17 7l14 12-12 12z" fill="#cfd0c8"/><path d="M19 31l12-12 52 52a8.5 8.5 0 0 1-12 12z" fill="#22261f"/><path d="M27 23l4-4 52 52-3 3z" fill="#5a6153"/></svg>
+<script>/*__CONTENT__*/</script>
+<script>/*__STROKES__*/</script>
+<script>/*__GARDEN__*/</script>
+<script>/*__APP__*/</script>
+</body></html>

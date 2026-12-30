@@ -8,3 +8,4 @@ builds/
 *.keystore
 .env
 .DS_Store
+.cache/

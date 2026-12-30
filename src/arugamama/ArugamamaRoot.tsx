@@ -1,0 +1,128 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BackHandler,
+  KeyboardAvoidingView,
+  StyleSheet,
+  useColorScheme,
+  Vibration,
+  View,
+} from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { WebView, type WebViewMessageEvent } from "react-native-webview";
+
+import { speakJapanese } from "../audio/japaneseSpeech";
+import { buildInitialScript, parseWebMessage, withInitialScript } from "./bridge";
+import { webAppHtml } from "./webAppHtml";
+
+const STORAGE_KEY = "arugamama.app.v1";
+const BASE_URL = "https://arugamama.invalid/";
+const SAND = "#e6e4dc";
+const NIGHT = "#2b2d29";
+
+/**
+ * Рисование живёт в WebView намеренно: события касания React Native не передают
+ * нажим и тип указателя, а Pointer Events отличают стилус от ладони.
+ */
+function ArugamamaScreen() {
+  const web = useRef<WebView>(null);
+  const insets = useSafeAreaInsets();
+  const [dark, setDark] = useState(useColorScheme() === "dark");
+  const [html, setHtml] = useState<string | null>(null);
+  const [webKey, setWebKey] = useState(0);
+  const insetsRef = useRef(insets);
+  insetsRef.current = insets;
+  const stateRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void AsyncStorage.getItem(STORAGE_KEY)
+      .catch(() => null)
+      .then((value) => {
+        if (cancelled) return;
+        stateRef.current = value;
+        setHtml(withInitialScript(webAppHtml, buildInitialScript(value, insetsRef.current)));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    web.current?.injectJavaScript(
+      `window.__insets&&window.__insets(${Math.round(insets.top)},${Math.round(insets.bottom)});true;`,
+    );
+  }, [insets.bottom, insets.top]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!web.current) return false;
+      web.current.injectJavaScript("window.__back&&window.__back();true;");
+      return true;
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const onMessage = useCallback((event: WebViewMessageEvent) => {
+    const message = parseWebMessage(event.nativeEvent.data);
+    if (!message) return;
+    if (message.type === "save") {
+      stateRef.current = message.state;
+      void AsyncStorage.setItem(STORAGE_KEY, message.state).catch(() => undefined);
+    } else if (message.type === "speak") {
+      void speakJapanese(message.text);
+    } else if (message.type === "buzz") {
+      Vibration.vibrate(message.ms);
+    } else if (message.type === "theme") {
+      setDark(message.dark);
+    } else if (message.type === "exit") {
+      BackHandler.exitApp();
+    }
+  }, []);
+
+  const restartWeb = () => {
+    setHtml(withInitialScript(webAppHtml, buildInitialScript(stateRef.current, insetsRef.current)));
+    setWebKey((value) => value + 1);
+  };
+
+  const source = useMemo(() => (html ? { html, baseUrl: BASE_URL } : null), [html]);
+  const background = { backgroundColor: dark ? NIGHT : SAND };
+  return (
+    <KeyboardAvoidingView behavior="height" style={[styles.fill, background]}>
+      <StatusBar style={dark ? "light" : "dark"} />
+      {source ? (
+        <WebView
+          key={webKey}
+          ref={web}
+          source={source}
+          originWhitelist={["https://arugamama.invalid", "about:*"]}
+          onShouldStartLoadWithRequest={(request) =>
+            request.url.startsWith(BASE_URL) || request.url.startsWith("about:")
+          }
+          onMessage={onMessage}
+          onRenderProcessGone={restartWeb}
+          allowFileAccess={false}
+          geolocationEnabled={false}
+          setSupportMultipleWindows={false}
+          overScrollMode="never"
+          textZoom={100}
+          forceDarkOn={false}
+          style={[styles.fill, background]}
+        />
+      ) : (
+        <View style={styles.fill} />
+      )}
+    </KeyboardAvoidingView>
+  );
+}
+
+export default function ArugamamaRoot() {
+  return (
+    <SafeAreaProvider>
+      <ArugamamaScreen />
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

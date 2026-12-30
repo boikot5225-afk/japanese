@@ -2,7 +2,8 @@
 
 ## KanjiVG
 
-The kanji stroke-order vectors in `src/content/kanjiStrokeData.ts` are generated from
+The kanji stroke-order vectors in `src/content/kanjiStrokeData.ts` and
+`arugamama/web/strokes.json` (also embedded in `src/arugamama/webAppHtml.ts`) are generated from
 [KanjiVG](https://kanjivg.tagaini.net/), copyright Ulrich Apel and contributors.
 
 KanjiVG is distributed under the Creative Commons Attribution-ShareAlike 3.0

@@ -24,10 +24,12 @@
     "test:speech": "node --experimental-strip-types --test src/audio/japaneseSpeechText.test.ts",
     "test:exercise-speech": "node --experimental-strip-types --test src/audio/exerciseSpeechText.test.ts",
     "test:content": "tsx --test src/content/*.test.ts",
-    "test": "npm run test:review && npm run test:kanji-progress && npm run test:kanji-study && npm run test:kanji-strokes && npm run test:writing-session && npm run test:writing-review && npm run test:lesson-review && npm run test:practice-queue && npm run test:checkpoint && npm run test:answer && npm run test:kana && npm run test:kana-words && npm run test:katakana && npm run test:numbers && npm run test:speech && npm run test:exercise-speech && npm run test:content",
+    "test": "npm run test:review && npm run test:kanji-progress && npm run test:kanji-study && npm run test:kanji-strokes && npm run test:writing-session && npm run test:writing-review && npm run test:lesson-review && npm run test:practice-queue && npm run test:checkpoint && npm run test:answer && npm run test:kana && npm run test:kana-words && npm run test:katakana && npm run test:numbers && npm run test:speech && npm run test:exercise-speech && npm run test:content && npm run test:arugamama",
     "typecheck": "tsc --noEmit",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
-    "test:kanji-study": "tsx --test src/engine/kanjiStudySession.test.ts src/engine/kanjiDueBoundary.test.ts src/engine/kanjiLessonBridge.test.ts"
+    "test:kanji-study": "tsx --test src/engine/kanjiStudySession.test.ts src/engine/kanjiDueBoundary.test.ts src/engine/kanjiLessonBridge.test.ts",
+    "build:arugamama": "node scripts/build-arugamama.mjs",
+    "test:arugamama": "tsx --test src/arugamama/arugamama.test.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -36,7 +38,9 @@
     "expo-status-bar": "~3.0.0",
     "react": "19.1.0",
     "react-native": "0.81.4",
-    "react-native-svg": "15.12.1"
+    "react-native-safe-area-context": "~5.6.0",
+    "react-native-svg": "15.12.1",
+    "react-native-webview": "13.15.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
