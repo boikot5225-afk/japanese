@@ -6,8 +6,8 @@ const calm = matchMedia("(prefers-reduced-motion:reduce)"), night = matchMedia("
 const KEY = "arugamama.app.v1";
 
 /* ---------- память ---------- */
-const blank = () => ({ v: 1, seen: false, deeds: [], lessons: {}, signs: {}, garden: [], planted: 0, cur: null, set: { theme: "auto", penOnly: false, buzz: true } });
-const revive = (raw) => { const b = blank(); try { const d = typeof raw === "string" ? JSON.parse(raw) : raw; if (d && d.v === 1) return { ...b, ...d, deeds: Array.isArray(d.deeds) ? d.deeds : [], garden: Array.isArray(d.garden) ? d.garden : [], set: { ...b.set, ...d.set } }; } catch {} return b; };
+const blank = () => ({ v: 1, seen: false, deeds: [], own: [], lessons: {}, signs: {}, garden: [], planted: 0, cur: null, set: { theme: "auto", penOnly: false, buzz: true } });
+const revive = (raw) => { const b = blank(); try { const d = typeof raw === "string" ? JSON.parse(raw) : raw; if (d && d.v === 1) return { ...b, ...d, deeds: Array.isArray(d.deeds) ? d.deeds : [], garden: Array.isArray(d.garden) ? d.garden : [], own: Array.isArray(d.own) ? d.own.filter((x) => typeof x === "string") : [], set: { ...b.set, ...d.set } }; } catch {} return b; };
 let stored = window.__STATE__ ?? null; if (stored == null && !native) try { stored = localStorage.getItem(KEY); } catch {}
 let db = revive(stored);
 const save = () => { if (demo) return; const s = JSON.stringify(db); if (native) post({ type: "save", state: s }); else try { localStorage.setItem(KEY, s); } catch {} };
@@ -92,7 +92,11 @@ VIEWS.lesson = (id) => {
 };
 
 /* ---------- камень и дело ---------- */
-const name = (d) => (d.ink ? "своё дело" : d.text.toLowerCase());
+const name = (d) => (d.ink ? "своё дело" : d.text[0].toLowerCase() + d.text.slice(1));
+const OWN = "Свои";
+/* «Разное»: по одному делу из каждого раздела, каждый день новый порядок; посуда всегда первая */
+const mixed = () => { const day = new Date().getDate(), cols = Object.values(DEEDS).map((v, i) => v.map((_, k) => v[(k + day * (i + 1)) % v.length])), out = ["Посуда"]; for (let k = 0; k < 18; k++) for (const c of cols) if (c[k] && !out.includes(c[k])) out.push(c[k]); return out; };
+const remember = (t) => { if (demo || Object.values(DEEDS).flat().includes(t)) return; db.own = [t, ...db.own.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, 24); };
 function thumb(list, col, h = 44) {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; list.flat().forEach(([x, y]) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); });
   const k = Math.min(h / (d - b + 8), 210 / (c - a + 8), 1), el = document.createElement("canvas"), w = (c - a + 8) * k; el.width = w * 3; el.height = (d - b + 8) * k * 3; el.style.width = w + "px"; el.setAttribute("role", "img"); el.setAttribute("aria-label", "Дело, записанное от руки");
@@ -105,7 +109,7 @@ let S = null;
 VIEWS.stone = (arg) => {
   const fresh = () => ({ step: "think", strokes: [], stones: [], deed: null, mins: 10, start: 0, dur: 0, ghost: null, fly: 0 });
   if (arg === "resume" && db.cur) S = { ...fresh(), ...db.cur, step: "work" }; else if (arg === "do") S = { ...fresh(), step: "do" }; else S = fresh();
-  let cat = null, live = null, tick = 0;
+  let cat = !demo && db.own.length ? OWN : null, edit = false, live = null, tick = 0;
   prac("Камень и дело", "", "", "", demo ? '<button data-back>Закончить показ</button>' : '<button id="how">Показать</button>');
   if (!demo) $("how").onclick = startDemo;
   const prog = () => (S.step === "work" ? Math.min(1, (Date.now() - S.start) / S.dur) : 1);
@@ -125,20 +129,33 @@ VIEWS.stone = (arg) => {
     if (S.step === "do") { document.querySelectorAll("[data-d]").forEach((b) => b.classList.toggle("on", S.deed?.text === b.dataset.d)); document.querySelectorAll("[data-m]").forEach((b) => b.classList.toggle("on", S.mins === +b.dataset.m)); $("ok").disabled = !S.deed && !S.strokes.length; }
     if (S.step === "work") { const l = Math.ceil((S.start + S.dur - Date.now()) / 6e4); $("left").textContent = demo ? "10 минут за 10 секунд" : l > 0 ? `ещё ${l} мин` : "время вышло"; if (prog() >= 1 && !demo) $("p").textContent = "Песок расчёсан. Можно закончить или спокойно доделать."; }
   };
-  const chips = () => { const all = cat ? DEEDS[cat] : Object.values(DEEDS).map((v, i) => v[(new Date().getDate() + i) % v.length]).concat(["Посуда", "Пройтись"]).filter((x, i, a) => a.indexOf(x) === i); $("chips").innerHTML = all.map((d) => `<button data-d="${d}">${d}</button>`).join(""); $("chips").querySelectorAll("button").forEach((b) => (b.onclick = () => { S.deed = { text: b.dataset.d }; S.strokes = []; sync(); draw(); })); $("cats").querySelectorAll("button").forEach((b) => b.classList.toggle("on", (b.dataset.c || null) === cat)); sync(); };
+  const chips = () => {
+    const own = !demo && db.own.length ? [OWN] : []; if (cat === OWN && !own.length) cat = null;
+    $("cats").innerHTML = [...own, "", ...Object.keys(DEEDS)].map((c) => `<button data-c="${c}">${c || "Разное"}</button>`).join("");
+    $("cats").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", (b.dataset.c || null) === cat); b.onclick = () => { cat = b.dataset.c || null; edit = false; chips(); }; });
+    const all = cat === OWN ? db.own : cat ? DEEDS[cat] : mixed(), box = $("chips"), at = box.scrollLeft; box.innerHTML = "";
+    const chip = (t, f, c = "") => { const b = document.createElement("button"); b.textContent = t; b.className = c; b.onclick = f; box.append(b); return b; };
+    for (const d of all) chip(edit ? d + "  ×" : d, () => { if (edit) { db.own = db.own.filter((x) => x !== d); save(); return chips(); } S.deed = { text: d }; S.strokes = []; $("own").value = ""; sync(); draw(); }).dataset.d = d;
+    if (cat === OWN) chip(edit ? "Готово" : "Убрать лишнее", () => { edit = !edit; chips(); }, "more");
+    box.scrollLeft = edit ? at : 0; sync();
+  };
   const step = (s) => {
     S.step = s; const el = $("panel");
     if (s === "think") { tell("Что крутится в голове?", "Напиши одну мысль, как есть. Не исправляй и не отвечай ей."); el.innerHTML = '<div class="row"><button class="alt" id="undo">Отменить черту</button><button class="go" id="ok">Пусть будет</button></div>'; $("undo").onclick = undo; $("ok").onclick = letBe; }
-    if (s === "do") { tell("Что сейчас сделать руками?", S.stones.length ? "Мысль лежит, спорить с ней не надо. Выбери дело или напиши своё на песке." : "Выбери одно маленькое дело или напиши своё на песке."); el.innerHTML = `<div class="row chips scr" id="cats"><button data-c="">Разное</button>${Object.keys(DEEDS).map((c) => `<button data-c="${c}">${c}</button>`).join("")}</div><div class="row chips" id="chips"></div><div class="row chips">${MINS.map((m) => `<button data-m="${m}">${m} мин</button>`).join("")}</div><div class="row"><button class="go" id="ok">Начать</button></div>`; $("cats").querySelectorAll("button").forEach((b) => (b.onclick = () => { cat = b.dataset.c || null; chips(); })); document.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { S.mins = +b.dataset.m; sync(); })); $("ok").onclick = begin; chips(); }
+    if (s === "do") { tell("Что сделать руками?", S.stones.length ? "Мысль пусть лежит. Набери дело, напиши на песке или выбери." : "Набери дело, напиши на песке или выбери."); el.innerHTML = `<form id="ownf" class="add"><input id="own" maxlength="60" placeholder="Напиши своё дело" aria-label="Своё дело" autocomplete="off" enterkeyhint="go"></form><div class="row chips scr" id="cats"></div><div class="chips two" id="chips"></div><div class="row chips" id="mins">${MINS.map((m) => `<button data-m="${m}">${m} мин</button>`).join("")}</div><div class="row"><button class="go" id="ok">Начать</button></div>`;
+      $("own").oninput = () => { const v = $("own").value.trim(); S.deed = v ? { text: v } : null; if (v) S.strokes = []; sync(); draw(); };
+      $("own").onfocus = () => view.classList.add("typing"); $("own").onblur = () => setTimeout(() => view.classList.remove("typing"), 120);
+      $("ownf").onsubmit = (e) => { e.preventDefault(); if (S.deed) begin(); };
+      document.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { S.mins = +b.dataset.m; sync(); })); $("ok").onclick = begin; chips(); }
     if (s === "work") { tell("Делай, тревога пусть едет рядом", "Телефон можно отложить. Грабли идут, пока ты занят."); el.innerHTML = '<div class="deed" id="deed"></div><div class="row"><button class="alt" id="again">Мысль вернулась</button><button class="go" id="ok">Сделал</button></div>'; const t = document.createElement("span"); t.id = "left"; $("deed").append(label(S.deed, "#f2f4e8"), t); $("again").onclick = () => returned(); $("ok").onclick = done; }
-    if (s === "end") { tell("Сделано: " + name(S.deed), "Камни остались на месте, а сад готов. Тревога могла не уйти, этого и не требовалось."); el.innerHTML = '<div class="row"><button class="alt" id="more">Ещё одно дело</button><button class="go" id="ok">В сад</button></div>'; $("more").onclick = () => { S.deed = null; step("do"); }; $("ok").onclick = () => (demo ? stopDemo() : go("home")); }
+    if (s === "end") { tell("Сделано: " + name(S.deed), "Камни остались на месте, а сад готов. Тревога могла не уйти, этого и не требовалось."); el.innerHTML = '<div class="row"><button class="alt" id="more">Ещё одно дело</button><button class="go" id="ok">В сад</button></div>'; $("more").onclick = () => { S.deed = null; cat = db.own.length && !demo ? OWN : null; step("do"); }; $("ok").onclick = () => (demo ? stopDemo() : go("home")); }
     sync(); persist(); draw();
   };
   const letBe = async () => { if (S.fly) return; $("ok").disabled = true; const o = add(); buzz(); await tween(950, (k) => { S.fly = k; o.s = Math.max(0, (k - 0.35) / 0.65); draw(); }); o.s = 1; S.fly = 0; S.strokes = []; S.ghost = null; step("do"); };
-  const begin = () => { if (S.strokes.length) S.deed = { ink: S.strokes.map((s) => s.filter((_, i) => i % 2 === 0 || i === s.length - 1).map((q) => [Math.round(q[0]), Math.round(q[1])])) }; S.strokes = []; S.start = Date.now(); S.dur = demo ? 10500 : S.mins * 6e4; step("work"); };
+  const begin = () => { if (S.strokes.length) S.deed = { ink: S.strokes.map((s) => s.filter((_, i) => i % 2 === 0 || i === s.length - 1).map((q) => [Math.round(q[0]), Math.round(q[1])])) }; S.strokes = []; if (S.deed.text) remember(S.deed.text); S.start = Date.now(); S.dur = demo ? 10500 : S.mins * 6e4; step("work"); };
   const returned = async (at) => { const o = add(at); buzz(); tell("Есть. Пусть лежит.", `Мысль вернулась, это нормально. Возвращайся и ты: ${name(S.deed)}.`); await tween(600, (k) => { o.s = k; draw(); }); o.s = 1; persist(); };
   const done = () => { if (!demo) { db.deeds.unshift({ t: Date.now(), ...S.deed }); db.deeds.length = Math.min(db.deeds.length, 400); plant("stone"); } S.stones.forEach((o) => (o.s = 1)); step("end"); };
-  pen($("c"), { down: (q) => { if (S.fly || S.step === "end") return; if (S.step === "work") return void returned([q[0] / st.W, Math.min(0.88, q[1] / st.H)]); if (S.step === "do" && S.deed) S.deed = null; live = [fine(q)]; S.strokes.push(live); sync(); draw(); }, move: (q) => { if (!live) return; const l = live[live.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) < 1.2) return; live.push(fine(q, l)); draw(); }, up: () => (live = null) });
+  pen($("c"), { down: (q) => { if (S.fly || S.step === "end") return; if (S.step === "work") return void returned([q[0] / st.W, Math.min(0.88, q[1] / st.H)]); if (S.step === "do") { S.deed = null; $("own").value = ""; $("own").blur(); } live = [fine(q)]; S.strokes.push(live); sync(); draw(); }, move: (q) => { if (!live) return; const l = live[live.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) < 1.2) return; live.push(fine(q, l)); draw(); }, up: () => (live = null) });
   loop((t) => { if (S.step === "work" && (demo || t - tick > 1000)) { tick = t; sync(); draw(); } });
   st.size(); step(S.step);
 };

@@ -65,6 +65,13 @@ test("в уроках есть верный ответ и существующа
   }
 });
 
+test("дел много и они не повторяются", () => {
+  const all = Object.values(content.DEEDS).flat();
+  assert.ok(all.length >= 80, String(all.length));
+  assert.equal(new Set(all).size, all.length);
+  assert.ok(all.every((deed) => deed.length <= 32));
+});
+
 test("мост принимает только известные сообщения", () => {
   assert.deepEqual(parseWebMessage('{"type":"buzz","ms":5000}'), { type: "buzz", ms: 60 });
   assert.deepEqual(parseWebMessage('{"type":"exit"}'), { type: "exit" });

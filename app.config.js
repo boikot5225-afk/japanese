@@ -5,14 +5,14 @@ module.exports = ({ config }) => {
     ...config,
     name: "Аругамама",
     slug: "arugamama",
-    version: "1.0.0",
+    version: "1.1.0",
     orientation: "default",
     icon: "./assets/arugamama/icon.png",
     backgroundColor: "#e6e4dc",
     android: {
       ...config.android,
       package: "com.bulat.arugamama",
-      versionCode: 1,
+      versionCode: 2,
       adaptiveIcon: {
         foregroundImage: "./assets/arugamama/adaptive.png",
         backgroundColor: "#e6e4dc",

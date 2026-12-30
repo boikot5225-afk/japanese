@@ -57,14 +57,14 @@ jobs:
         shell: bash
         run: |
           mkdir -p builds
-          cp android/app/build/outputs/apk/release/app-release.apk builds/Arugamama-1.0.0.apk
+          cp android/app/build/outputs/apk/release/app-release.apk builds/Arugamama-1.1.0.apk
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          "$AAPT" dump badging builds/Arugamama-1.0.0.apk | tee builds/badging.txt | grep -E "^package|uses-permission|sdkVersion"
+          "$AAPT" dump badging builds/Arugamama-1.1.0.apk | tee builds/badging.txt | grep -E "^package|uses-permission|sdkVersion"
           grep -q "package: name='com.bulat.arugamama'" builds/badging.txt
           ! grep -q "android.permission.INTERNET'" builds/badging.txt
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          "$APKSIGNER" verify --print-certs builds/Arugamama-1.0.0.apk | tee builds/signature.txt
-          (cd builds && sha256sum Arugamama-1.0.0.apk > Arugamama-1.0.0.apk.sha256)
+          "$APKSIGNER" verify --print-certs builds/Arugamama-1.1.0.apk | tee builds/signature.txt
+          (cd builds && sha256sum Arugamama-1.1.0.apk > Arugamama-1.1.0.apk.sha256)
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -77,11 +77,11 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash scripts/smoke-arugamama.sh builds/Arugamama-1.0.0.apk
+          script: bash scripts/smoke-arugamama.sh builds/Arugamama-1.1.0.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Arugamama-1.0.0
+          name: Arugamama-1.1.0
           path: |
             builds/
             package-lock.json

@@ -60,8 +60,21 @@ tap_text "Мысль крутится"; wait_text "Что крутится в г
 read -r W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' ')
 adb shell input stylus swipe $((W / 6)) $((H * 45 / 100)) $((W * 2 / 3)) $((H * 50 / 100)) 500 || adb shell input swipe $((W / 6)) $((H * 45 / 100)) $((W * 2 / 3)) $((H * 50 / 100)) 500
 sleep 1; shot 3-thought
-tap_text "Пусть будет"; wait_text "Что сейчас сделать руками"; shot 4-deeds
-tap_text "Посуда"; tap_text "Начать"; wait_text "Мысль вернулась"; shot 5-work
+tap_text "Пусть будет"; wait_text "Что сделать руками"; shot 4-deeds
+# Своё дело с клавиатуры: поле и кнопка должны остаться доступны над клавиатурой.
+adb shell settings put secure show_ime_with_hard_keyboard 1
+dump
+xy=$(python3 - "$UI" <<'PY'
+import re,sys
+n=next(n for n in re.findall(r"<node[^>]*>", open(sys.argv[1], encoding="utf8").read()) if "android.widget.EditText" in n)
+a=list(map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n).groups()))
+print((a[0]+a[2])//2, (a[1]+a[3])//2)
+PY
+)
+adb shell input tap $xy; sleep 3; adb shell input text Zaryadka; sleep 1; shot 4b-typing
+tap_text "Начать"; wait_text "Мысль вернулась"; wait_text "Zaryadka"
+tap_text "Сделал"; tap_text "Ещё одно дело"; wait_text "Убрать лишнее"; shot 4c-own
+tap_text "Разное"; tap_text "Посуда"; tap_text "Начать"; wait_text "Мысль вернулась"; shot 5-work
 adb shell am force-stop "$PKG"; sleep 1
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 wait_text "Идёт дело: посуда"; shot 6-restored

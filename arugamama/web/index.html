@@ -61,16 +61,22 @@ nav .on{background:var(--moss2);color:#fff}
 .bar button{min-width:44px;font-size:15px;padding:0 10px}.bar span{flex:1;font-weight:500;text-align:center}
 .bk{font-size:24px!important}
 .head{padding:6px 20px 10px;flex:none;min-height:118px}.head p{color:var(--soft);margin-top:6px}
-.wrap{position:relative;flex:1;min-height:140px;overflow:hidden}
+.wrap{position:relative;flex:1;min-height:90px;overflow:hidden}
 .wrap canvas{touch-action:none}
 .panel{background:var(--moss);color:#f2f4e8;padding:8px 20px calc(16px + var(--sb));display:grid;gap:11px;flex:none}
 .panel .go{background:var(--pale);color:#1d2418;flex-grow:2}
 button:disabled{opacity:.42}
 .chips{gap:8px}.chips button{flex:0 0 auto;padding:6px 14px;border-radius:22px;border:1.5px solid var(--ln)}
 .on.on{background:#d9d1ff;color:#241a5e;border-color:#d9d1ff}
-.scr{flex-wrap:nowrap;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none}
+.chips .more{border-style:dashed;color:#d5dec9}
+.panel .add input{background:var(--sand);color:var(--ink);border-color:var(--sand)}
+#mins{flex-wrap:nowrap}#mins button{flex:1 1 0;padding:6px 2px;white-space:nowrap}
+.typing #cats,.typing #chips,.typing #p{display:none}
+.typing .head{min-height:0}.typing .wrap{min-height:24px}
+.two{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;overscroll-behavior-x:contain;margin:0 -20px;padding:0 20px;scrollbar-width:none}
+.scr{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;margin:0 -20px;padding:0 20px;scrollbar-width:none}
 .deed{display:flex;align-items:center;gap:14px;font-size:24px;font-weight:600;min-height:44px}
-.deed>:last-child{margin-left:auto;font-size:16px;font-weight:400;white-space:nowrap}
+.deed>:first-child:not(canvas){overflow-wrap:anywhere;line-height:1.15}.deed>:last-child{margin-left:auto;font-size:16px;font-weight:400;white-space:nowrap}
 .press{transform:scale(.95);filter:brightness(1.2)}
 #pen{position:fixed;left:0;top:0;width:92px;height:92px;pointer-events:none;opacity:0;z-index:9;transition:transform .6s cubic-bezier(.4,0,.2,1),opacity .3s}
 .wx{display:grid;grid-template-columns:1fr 1fr;gap:10px}
