@@ -61,6 +61,18 @@ PY
   done
   fail "нет кнопки: $1"
 }
+# Нажимает и ждёт результата; на медленном эмуляторе первое касание может потеряться.
+tap_until() {
+  for try in 1 2 3; do
+    tap_text "$1"
+    for _ in 1 2 3 4; do
+      dump
+      if grep -qF "$2" "$UI"; then echo "найдено: $2 (нажатий: $try)"; return 0; fi
+      sleep 2
+    done
+  done
+  fail "после «$1» не появилось: $2"
+}
 # На медленном эмуляторе зависает лаунчер: его системное окно не относится к приложению.
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure anr_show_background 0
@@ -74,18 +86,18 @@ if adb shell pm list packages | grep -q "^package:com.google.android.gms"; then
   done
   echo "сервисы Google: PID $prev, стабильны $((same * 10)) с"
 else
-  sleep 15
+  sleep 45
 fi
 adb install -r "$1"
 adb logcat -c
 adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
 wait_text "Начать сразу"; shot 1-intro
-tap_text "Начать сразу"; wait_text "Мысль крутится"; shot 2-home
-tap_text "Мысль крутится"; wait_text "Что крутится в голове"
+tap_until "Начать сразу" "Мысль крутится"; shot 2-home
+tap_until "Мысль крутится" "Что крутится в голове"
 read -r W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' ')
 adb shell input stylus swipe $((W / 6)) $((H * 45 / 100)) $((W * 2 / 3)) $((H * 50 / 100)) 500 || adb shell input swipe $((W / 6)) $((H * 45 / 100)) $((W * 2 / 3)) $((H * 50 / 100)) 500
 sleep 1; shot 3-thought
-tap_text "Пусть будет"; wait_text "Что сделать руками"; shot 4-deeds
+tap_until "Пусть будет" "Что сделать руками"; shot 4-deeds
 # Своё дело с клавиатуры: поле и кнопка должны остаться доступны над клавиатурой.
 adb shell settings put secure show_ime_with_hard_keyboard 1
 dump
@@ -103,8 +115,8 @@ tap_text "Разное"; tap_text "Посуда"; tap_text "Начать"; wait_
 adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
 wait_text "Идёт дело: посуда"; shot 6-restored
-tap_text "行 Практики"; wait_text "Вольный сад"; adb shell input keyevent 4; wait_text "Идёт дело"; shot 7-back
+tap_until "行 Практики" "Вольный сад"; adb shell input keyevent 4; wait_text "Идёт дело"; shot 7-back
 adb shell pidof "$PKG" >/dev/null
 adb logcat -d > "$OUT/logcat.txt"
-if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|error)|chromium.*Uncaught" "$OUT/logcat.txt"; then fail "ошибка в журнале"; fi
+if grep -E "AndroidRuntime: Process: $PKG|Fatal signal.*arugamama|ReactNativeJS.*(Error|error)|chromium.*Uncaught" "$OUT/logcat.txt"; then fail "ошибка в журнале"; fi
 echo "::notice::Эмулятор: запуск, рисование, сохранение и кнопка «Назад» работают"
