@@ -19,7 +19,7 @@ h1{font-size:28px;line-height:1.12;font-weight:600;margin:0;text-wrap:balance}
 h2{font-size:21px;line-height:1.2;font-weight:600;margin:0}
 p{margin:0}.soft{color:var(--soft)}
 [lang=ja]{font-family:"Noto Serif CJK JP","Noto Serif JP",serif}
-.page{overflow-y:auto;padding:14px 20px 28px;flex:1;width:100%;max-width:760px;margin:0 auto}
+.page{overflow-y:auto;padding:14px 20px calc(28px + var(--pb,0px));flex:1;width:100%;max-width:760px;margin:0 auto}
 .page>*+*{margin-top:18px}
 .go{background:var(--moss);color:#f5f3ea;border-radius:14px;padding:12px 20px;font-weight:600;min-height:52px}
 .dark .go{background:var(--pale);color:#1d2418}
@@ -91,8 +91,9 @@ button:disabled{opacity:.42}
 .add{display:flex;gap:8px}.add input{flex:1;background:var(--card);border:1.5px solid var(--rule);border-radius:14px;padding:10px 14px;min-height:50px;user-select:text;-webkit-user-select:text}
 .set{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--rule)}
 .set em{font-style:normal;color:var(--vio);font-weight:600;flex:none}
+@media(orientation:portrait) and (max-height:700px){.prac .head{min-height:0;padding-bottom:6px}.prac h1{font-size:24px}.prac .wrap{min-height:64px}.prac .panel{gap:8px}}
 @media(orientation:landscape) and (max-height:560px){
- .prac{display:grid!important;grid-template:auto auto 1fr/minmax(0,1fr) minmax(280px,38vw)}.prac .bar,.prac .head,.prac .panel{grid-column:2}.prac .head{min-height:0}.prac .wrap{grid-column:1;grid-row:1/4}.prac .panel{align-content:center}
+ .prac{display:grid!important;grid-template:auto auto 1fr/minmax(0,1fr) minmax(280px,38vw)}.prac .bar,.prac .head,.prac .panel{grid-column:2}.prac .head{min-height:0}.prac .wrap{grid-column:1;grid-row:1/4}.prac .panel{align-content:safe center;overflow-y:auto;min-height:0;gap:8px}.prac .panel>.row:last-child:not(.chips){position:sticky;bottom:0;background:var(--moss);padding:4px 0}
  .homev{flex-direction:row!important}.home{width:42vw;align-content:center}.hero{min-height:0}h1{font-size:23px}nav button{min-height:44px;grid-auto-flow:column;gap:8px}}
 @media(min-width:760px) and (min-height:700px){.home,.panel{padding-inline:max(20px,calc(50vw - 380px))}.head{padding-inline:max(20px,calc(50vw - 380px))}.home{grid-template-columns:1fr 1fr}.home .go,.home .now{grid-column:1/-1}.wx{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

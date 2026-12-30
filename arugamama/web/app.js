@@ -22,7 +22,7 @@ const TABS = [["home", "庭", "Сад"], ["practices", "行", "Практики"
 function show(v, a) {
   now.clean?.(); token++; now = { v, a }; view.className = ""; view.innerHTML = "";
   const tab = TABS.some((t) => t[0] === v);
-  $("nav").hidden = !tab; $("nav").style.display = tab ? "" : "none";
+  $("nav").hidden = !tab; $("nav").style.display = tab ? "" : "none"; view.style.setProperty("--pb", tab ? "0px" : "var(--sb)");
   $("nav").innerHTML = TABS.map((t) => `<button data-go="${t[0]}" class="${t[0] === v ? "on" : ""}"${t[0] === v ? ' aria-current="page"' : ""}><b lang="ja">${t[1]}</b>${t[2]}</button>`).join("");
   VIEWS[v](a);
 }
@@ -287,7 +287,7 @@ VIEWS.settings = () => {
   $("th").onclick = () => { db.set.theme = { auto: "light", light: "dark", dark: "auto" }[db.set.theme]; save(); theme(); show("settings"); }; $("po").onclick = () => { db.set.penOnly = !db.set.penOnly; save(); show("settings"); }; $("bz").onclick = () => { db.set.buzz = !db.set.buzz; save(); buzz(20); show("settings"); }; $("sh").onclick = startDemo;
   $("cl").onclick = () => { if (!sure++) return void ($("clt").textContent = "точно?"); db = { ...blank(), seen: true, set: db.set }; save(); $("clt").textContent = "стёрто"; sure = 0; };
 };
-VIEWS.intro = () => { view.className = "homev"; view.innerHTML = '<div class="hero"><canvas id="c"></canvas></div><div class="home" style="gap:14px;padding-top:12px"><h1><span lang="ja">あるがまま</span>, «как есть»</h1><p>Тревожную мысль здесь не прогоняют. Её записывают, кладут камнем в сад и идут делать что-нибудь простое. Камень остаётся, сад растёт вокруг.</p><button class="go" id="a">Показать за полминуты</button><button class="alt" id="b" style="justify-content:center">Начать сразу</button></div>'; const st = stage($("c"), () => { st.G.scene(BASE); st.G.edge(pal()); }); st.size(); const s = () => { db.seen = true; save(); }; $("a").onclick = () => { s(); startDemo(); }; $("b").onclick = () => { s(); go("home"); }; };
+VIEWS.intro = () => { view.className = "homev"; view.innerHTML = '<div class="hero"><canvas id="c"></canvas></div><div class="home" style="gap:14px;padding-top:12px;padding-bottom:calc(18px + var(--sb))"><h1><span lang="ja">あるがまま</span>, «как есть»</h1><p>Тревожную мысль здесь не прогоняют. Её записывают, кладут камнем в сад и идут делать что-нибудь простое. Камень остаётся, сад растёт вокруг.</p><button class="go" id="a">Показать за полминуты</button><button class="alt" id="b" style="justify-content:center">Начать сразу</button></div>'; const st = stage($("c"), () => { st.G.scene(BASE); st.G.edge(pal()); }); st.size(); const s = () => { db.seen = true; save(); }; $("a").onclick = () => { s(); startDemo(); }; $("b").onclick = () => { s(); go("home"); }; };
 
 window.addEventListener("keydown", (e) => { if (e.key === "Escape") back(); });
 night.addEventListener("change", theme);
