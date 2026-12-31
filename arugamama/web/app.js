@@ -6,7 +6,7 @@ const calm = matchMedia("(prefers-reduced-motion:reduce)"), night = matchMedia("
 const KEY = "arugamama.app.v1";
 
 /* ---------- память ---------- */
-const blank = () => ({ v: 1, seen: false, deeds: [], own: [], lessons: {}, signs: {}, garden: [], planted: 0, cur: null, set: { theme: "auto", penOnly: false, buzz: true } });
+const blank = () => ({ v: 1, seen: false, tapped: false, deeds: [], own: [], lessons: {}, signs: {}, garden: [], planted: 0, cur: null, set: { theme: "auto", penOnly: false, buzz: true } });
 const revive = (raw) => { const b = blank(); try { const d = typeof raw === "string" ? JSON.parse(raw) : raw; if (d && d.v === 1) return { ...b, ...d, deeds: Array.isArray(d.deeds) ? d.deeds : [], garden: Array.isArray(d.garden) ? d.garden : [], own: Array.isArray(d.own) ? d.own.filter((x) => typeof x === "string") : [], set: { ...b.set, ...d.set } }; } catch {} return b; };
 let stored = window.__STATE__ ?? null; if (stored == null && !native) try { stored = localStorage.getItem(KEY); } catch {}
 let db = revive(stored);
@@ -62,9 +62,30 @@ const brush = (q, s, B) => { const p = s[s.length - 1]; let w = B * 0.075; if (q
 /* ---------- сад, который растёт ---------- */
 const SPOT = [[.46, .34], [.6, .72], [.3, .8], [.92, .32], [.42, .58], [.7, .4], [.08, .84], [.27, .28], [.56, .5], [.78, .88], [.17, .24], [.5, .88], [.34, .46], [.88, .5]];
 const GROWS = { stone: ["stone", "камень"], sign: ["bamboo", "бамбук"], enso: ["lantern", "фонарь"], weather: ["fern", "папоротник"], senses: ["fern", "папоротник"], words: ["bamboo", "бамбук"], free: ["stone", "камень"], lesson: ["maple", "клён"] };
-const BASE = [{ k: "stone", x: .8, y: .66, r: .1, seed: 4 }, { k: "maple", x: .17, y: .56, r: .1, seed: 2 }];
+const BASE = [{ base: 1, k: "stone", x: .8, y: .66, r: .1, seed: 4 }, { base: 1, k: "maple", x: .17, y: .56, r: .1, seed: 2 }];
 const garden = () => [...BASE, ...db.garden];
-function plant(kind) { const n = db.planted++, [x, y] = SPOT[n % SPOT.length], it = { k: kind === "lesson" ? ["maple", "stone", "fern", "lantern", "bamboo"][n % 5] : GROWS[kind][0], x, y, r: .05 + .02 * rnd(n + 5), seed: n * 3 + 7 }; if (db.garden.length < SPOT.length) db.garden.push(it); else db.garden[n % SPOT.length] = it; save(); return it; }
+function plant(kind, note = "") { const n = db.planted++, [x, y] = SPOT[n % SPOT.length], it = { k: kind === "lesson" ? ["maple", "stone", "fern", "lantern", "bamboo"][n % 5] : GROWS[kind][0], x, y, r: .05 + .02 * rnd(n + 5), seed: n * 3 + 7, t: Date.now(), kind, note }; if (db.garden.length < SPOT.length) db.garden.push(it); else db.garden[n % SPOT.length] = it; save(); return it; }
+
+/* откуда взялся предмет: дело, урок, знак или другая практика */
+const ORIGIN = { stone: "Дело", sign: "Знак", enso: "Пять кругов", weather: "Погода внутри", senses: "Пять чувств", words: "Слова", free: "Вольный сад", lesson: "Урок" };
+const tale = (o) => {
+  if (o.base) return [o.k === "maple" ? "Старый клён" : "Старый камень", "Был здесь с самого начала"];
+  if (!o.t) return ["Подпись не сохранилась", "Появилось до версии 1.2"];
+  const when = new Date(o.t).toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  return o.kind === "stone" ? [o.note || "Своё дело", `Сделано ${when}`] : [o.note ? `${ORIGIN[o.kind]}: ${o.note}` : ORIGIN[o.kind], when];
+};
+function tellGarden(st, list) {
+  const cv = $("c"), box = cv.parentElement, tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; tip.setAttribute("role", "status"); box.append(tip);
+  let hint = null; if (!db.tapped && db.garden.length) { hint = document.createElement("p"); hint.className = "hint"; hint.textContent = "Коснись предмета, узнаешь, откуда он"; box.append(hint); }
+  st.picked = null;
+  cv.addEventListener("click", (e) => {
+    const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, near = st.G.place(list()).map((o) => ({ o, d: Math.hypot(x - o.X, y - (o.Y - (o.k === "stone" ? 0 : o.R * 0.45))) / Math.max(o.R * 1.35, 26) })).sort((a, c) => a.d - c.d)[0];
+    const hit = near && near.d < 1 ? near.o : null; st.picked = hit && hit.seed !== st.picked?.seed ? hit : null; tip.hidden = !st.picked; now.draw();
+    if (!st.picked) return; const [a, c] = tale(hit), h = document.createElement("b"), s = document.createElement("span"); h.textContent = a; s.textContent = c; tip.replaceChildren(h, s);
+    const w = tip.offsetWidth, up = hit.Y - hit.R * (hit.k === "stone" ? 1.1 : 2.1) - tip.offsetHeight - 6; tip.style.left = Math.max(12, Math.min(st.W - w - 12, hit.X - w / 2)) + "px"; tip.style.top = (up > 56 ? up : Math.min(st.H - tip.offsetHeight - 16, hit.Y + hit.R * 1.2)) + "px";
+    if (!db.tapped) { db.tapped = true; hint?.remove(); save(); }
+  });
+}
 
 VIEWS.home = () => {
   view.className = "homev"; const cur = db.cur, day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), rest = PRACTICES.slice(1), pr = rest[day % rest.length], ls = LESSONS.find((l) => !db.lessons[l.id]);
@@ -72,8 +93,8 @@ VIEWS.home = () => {
   ${cur ? '<button class="go now" id="now"></button>' : '<button class="go" data-go="stone">Мысль крутится</button>'}
   <button class="alt" data-go="${pr.id}"><span>${pr.t}</span><span>${pr.d}</span></button>
   ${ls ? `<button class="alt" data-go="lesson" data-a="${ls.id}"><span>Урок ${LESSONS.indexOf(ls) + 1}</span><span>${ls.title}</span></button>` : '<button class="alt" data-go="words"><span>Все уроки пройдены</span><span>Повторить слова</span></button>'}</div>`;
-  const st = stage($("c"), () => st.G.scene(garden(), { top: 52 }) ?? st.G.edge(pal()));
-  st.size();
+  const st = stage($("c"), () => { st.G.scene(garden(), { top: 52, picked: st.picked }); st.G.edge(pal()); });
+  st.size(); tellGarden(st, garden);
   if (cur) { const tick = () => { const l = Math.ceil((cur.start + cur.dur - Date.now()) / 6e4); $("now").textContent = `Идёт дело: ${name(cur.deed)}${l > 0 ? `, ещё ${l} мин` : ""}`; }; tick(); $("now").onclick = () => go("stone", "resume"); const t = setInterval(tick, 5000), c = now.clean; now.clean = () => { clearInterval(t); c?.(); }; }
 };
 VIEWS.practices = () => { view.innerHTML = `<div class="page"><h1>Что сейчас ближе?</h1><p class="soft">Выбирай по состоянию, а не по порядку. Каждая практика оставляет что-нибудь в саду.</p><div class="list">${PRACTICES.map((p) => `<button data-go="${p.id}"><i lang="ja">${p.jp}</i><span><b>${p.t}</b><span class="soft">${p.d}</span></span><small>${p.time}</small></button>`).join("")}</div></div>`; };
@@ -86,7 +107,7 @@ VIEWS.lesson = (id) => {
     view.innerHTML = bar(`Урок ${LESSONS.indexOf(l) + 1}`) + `<div class="page"><div class="dots">${Array.from({ length: n }, (_, i) => `<i class="${i <= k ? "on" : ""}"></i>`).join("")}</div>${quiz ? `<h1>${l.q}</h1><div class="opt">${l.a.map((a, i) => `<button data-i="${i}">${a}</button>`).join("")}</div><p class="txt" id="why" aria-live="polite"></p>` : `<h1>${l.title}</h1>${k === 0 || k === 1 ? word(l.jp, l.kana, l.ru) : ""}<p class="txt">${l.cards[k]}</p>`}</div><div class="foot row">${k ? '<button class="alt" id="pr">Назад</button>' : ""}<button class="go" id="nx"${quiz ? " disabled" : ""}>${quiz ? "Попробовать на деле" : "Дальше"}</button></div>`;
     if (k) $("pr").onclick = () => { k--; draw(); };
     $("nx").onclick = () => { if (!quiz) { k++; return draw(); } stack = [["home"], ["path"]]; l.go === "diary" ? go("diary") : show(l.go); };
-    if (quiz) view.querySelectorAll(".opt button").forEach((b) => (b.onclick = () => { const ok = +b.dataset.i === l.ok; view.querySelectorAll(".opt button").forEach((x) => { x.className = +x.dataset.i === l.ok ? "yes" : "no"; x.disabled = true; }); $("why").textContent = (ok ? "Да. " : "Скорее другое. ") + l.why; $("nx").disabled = false; if (!db.lessons[l.id]) { db.lessons[l.id] = Date.now(); plant("lesson"); } $("why").scrollIntoView({ block: "nearest" }); }));
+    if (quiz) view.querySelectorAll(".opt button").forEach((b) => (b.onclick = () => { const ok = +b.dataset.i === l.ok; view.querySelectorAll(".opt button").forEach((x) => { x.className = +x.dataset.i === l.ok ? "yes" : "no"; x.disabled = true; }); $("why").textContent = (ok ? "Да. " : "Скорее другое. ") + l.why; $("nx").disabled = false; if (!db.lessons[l.id]) { db.lessons[l.id] = Date.now(); plant("lesson", l.title); } $("why").scrollIntoView({ block: "nearest" }); }));
   };
   draw();
 };
@@ -154,7 +175,7 @@ VIEWS.stone = (arg) => {
   const letBe = async () => { if (S.fly) return; $("ok").disabled = true; const o = add(); buzz(); await tween(950, (k) => { S.fly = k; o.s = Math.max(0, (k - 0.35) / 0.65); draw(); }); o.s = 1; S.fly = 0; S.strokes = []; S.ghost = null; step("do"); };
   const begin = () => { if (S.strokes.length) S.deed = { ink: S.strokes.map((s) => s.filter((_, i) => i % 2 === 0 || i === s.length - 1).map((q) => [Math.round(q[0]), Math.round(q[1])])) }; S.strokes = []; if (S.deed.text) remember(S.deed.text); S.start = Date.now(); S.dur = demo ? 10500 : S.mins * 6e4; step("work"); };
   const returned = async (at) => { const o = add(at); buzz(); tell("Есть. Пусть лежит.", `Мысль вернулась, это нормально. Возвращайся и ты: ${name(S.deed)}.`); await tween(600, (k) => { o.s = k; draw(); }); o.s = 1; persist(); };
-  const done = () => { if (!demo) { db.deeds.unshift({ t: Date.now(), ...S.deed }); db.deeds.length = Math.min(db.deeds.length, 400); plant("stone"); } S.stones.forEach((o) => (o.s = 1)); step("end"); };
+  const done = () => { if (!demo) { db.deeds.unshift({ t: Date.now(), ...S.deed }); db.deeds.length = Math.min(db.deeds.length, 400); plant("stone", S.deed.text || ""); } S.stones.forEach((o) => (o.s = 1)); step("end"); };
   pen($("c"), { down: (q) => { if (S.fly || S.step === "end") return; if (S.step === "work") return void returned([q[0] / st.W, Math.min(0.88, q[1] / st.H)]); if (S.step === "do") { S.deed = null; $("own").value = ""; $("own").blur(); } live = [fine(q)]; S.strokes.push(live); sync(); draw(); }, move: (q) => { if (!live) return; const l = live[live.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) < 1.2) return; live.push(fine(q, l)); draw(); }, up: () => (live = null) });
   loop((t) => { if (S.step === "work" && (demo || t - tick > 1000)) { tick = t; sync(); draw(); } });
   st.size(); step(S.step);
@@ -201,7 +222,7 @@ VIEWS.write = (c) => {
   const st = stage($("c"), draw); st.resized = (w, h) => { if (!w) return; const b0 = Math.min(w, h) * 0.9, n = box(), f = n.B / b0; ink.forEach((s) => s.forEach((q) => { q[0] = n.x + (q[0] - (w - b0) / 2) * f; q[1] = n.y + (q[1] - (h - b0) / 2) * f; q[2] *= f; })); };
   const status = () => { const n = paths.length, i = ink.length; if (i >= n) return finish(); tell(NAMES[sheet], i ? `Черта ${i + 1} из ${n}` : sheet === 0 ? "Точка показывает, откуда и куда вести. Одна черта, один выдох." : sheet === 1 ? "Точка отмечает только начало." : `Черт всего ${n}. Не вспомнил, веди как помнишь.`); $("panel").innerHTML = '<div class="row"><button class="alt" id="skip">Новый лист</button><button class="go" id="end">Хватит</button></div>'; $("skip").onclick = () => { ink = []; at = performance.now(); status(); draw(); }; $("end").onclick = finishAll; };
   const finish = () => { tell(["Как есть.", "Как есть.", "Как есть."][sheet], sg.note); $("panel").innerHTML = `<div class="deed"><span lang="ja">${sg.ex}</span><span>${sg.exk} · ${sg.exr}</span></div><div class="row"><button class="alt" data-say="${sg.exk}">Послушать</button><button class="go" id="nx">${sheet < 2 ? "Следующий лист" : "Готово"}</button></div>`; $("nx").onclick = () => { if (sheet < 2) { sheet++; ink = []; at = performance.now(); status(); draw(); } else finishAll(); }; };
-  const finishAll = () => { if (!ink.length && !sheet) return back(); db.signs[c] = (db.signs[c] || 0) + 1; reward("sign"); };
+  const finishAll = () => { if (!ink.length && !sheet) return back(); db.signs[c] = (db.signs[c] || 0) + 1; reward("sign", `${c}, ${sg.ru}`); };
   const hint = (s, i) => { const { x, y, k } = box(), { e, L } = svg[i], a = e.getPointAtLength(0), b = e.getPointAtLength(L), u = [(s[0][0] - x) / k, (s[0][1] - y) / k], v = [(s[s.length - 1][0] - x) / k, (s[s.length - 1][1] - y) / k], dx = b.x - a.x, dy = b.y - a.y, dot = dx * (v[0] - u[0]) + dy * (v[1] - u[1]); if (Math.hypot(dx, dy) > 18 && dot < 0) { const h = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "слева направо" : "справа налево") : dy > 0 ? "сверху вниз" : "снизу вверх"; return `Обычно эту черту ведут ${h}. Оставляем как есть, дальше.`; } if (Math.hypot(u[0] - a.x, u[1] - a.y) > 34) return "Эта черта живёт в другом месте. Ничего, дальше."; return ""; };
   pen($("c"), { down: (q) => { if (ink.length >= paths.length) return; const { B } = box(); live = [brush(q, [], B)]; ink.push(live); draw(); }, move: (q) => { if (!live) return; const l = live[live.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) < 1.4) return; live.push(brush(q, live, box().B)); draw(); }, up: () => { if (!live) return; const s = live, i = ink.length - 1; live = null; at = performance.now(); buzz(8); const m = Math.hypot(s[s.length - 1][0] - s[0][0], s[s.length - 1][1] - s[0][1]); if (s.length < 3 && m < 4 && svg[i].L > 22) ink.pop(); else { status(); const h = hint(s, i); if (h) tell(null, h); } draw(); } });
   st.size(); status(); loop((t) => { if (sheet === 0 && !live && ink.length < paths.length) draw(t); });
@@ -229,7 +250,7 @@ VIEWS.weather = () => { view.innerHTML = bar("Погода внутри") + `<di
 VIEWS.sky = (id) => {
   const w = WEATHER.find((x) => x.id === id);
   prac(`${w.w} · ${w.kana}`, w.ru[0].toUpperCase() + w.ru.slice(1), w.t, `<p>Погода идёт сама. Что берёшь с собой?</p><div class="row"><button class="alt" id="end">Просто посмотрел</button><button class="go" id="do">Одно дело</button></div>`, `<button data-say="${w.kana}" aria-label="Послушать" style="color:var(--vio)"><svg width="24" height="24" ${SAY.slice(5)}</button>`);
-  $("end").onclick = () => reward("weather"); $("do").onclick = () => { plant("weather"); stack = [["home"]]; show("stone", "do"); };
+  $("end").onclick = () => reward("weather", w.ru); $("do").onclick = () => { plant("weather", w.ru); stack = [["home"]]; show("stone", "do"); };
   const D = { hare: ["#8fc3e6", "#e9f1e4"], kumori: ["#a9afae", "#d9d9d1"], ame: ["#7d8c93", "#bcc4c0"], kaze: ["#9cc0c4", "#e6e4cf"], kiri: ["#c3c8c3", "#e3e4dd"], arashi: ["#39424b", "#77807f"] }, N = { hare: ["#22384a", "#4d5a4e"], kumori: ["#2c302f", "#464a45"], ame: ["#20292e", "#3b4544"], kaze: ["#22353a", "#4a5148"], kiri: ["#373b38", "#525650"], arashi: ["#12171c", "#333b3c"] };
   const draw = (ms = 0) => {
     const g = st.g, { W, H } = st, P = pal(), t = calm.matches ? 4 : ms / 1000, c = (isDark() ? N : D)[id], sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, c[0]); sky.addColorStop(1, c[1]); g.fillStyle = sky; g.fillRect(0, 0, W, H);
@@ -267,7 +288,7 @@ VIEWS.words = () => {
 };
 
 /* ---------- завершение практики ---------- */
-function reward(kind) { const it = plant(kind); stack = [["home"]]; show("grown", { kind, it }); }
+function reward(kind, note) { const it = plant(kind, note); stack = [["home"]]; show("grown", { kind, it }); }
 VIEWS.grown = ({ kind, it }) => { prac("Твой сад", `В саду прибавилось: ${GROWS[kind][1]}`, "Чувство могло остаться прежним. Дальше что-нибудь простое, руками.", '<div class="row"><button class="alt" data-go="home">В сад</button><button class="go" id="do">Одно дело</button></div>'); $("do").onclick = () => { stack = [["home"]]; show("stone", "do"); }; const o = { ...it, s: 0 }, draw = () => { st.G.scene([...BASE, ...db.garden.filter((x) => x !== it), o]); st.G.edge(pal()); }, st = stage($("c"), draw); st.size(); buzz(); tween(900, (k) => { o.s = 1 - (1 - k) ** 3; draw(); }); };
 
 /* ---------- дневник ---------- */

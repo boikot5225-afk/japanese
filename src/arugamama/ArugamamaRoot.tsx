@@ -3,7 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BackHandler,
-  KeyboardAvoidingView,
+  Keyboard,
   StyleSheet,
   useColorScheme,
   Vibration,
@@ -31,6 +31,9 @@ function ArugamamaScreen() {
   const [dark, setDark] = useState(useColorScheme() === "dark");
   const [html, setHtml] = useState<string | null>(null);
   const [webKey, setWebKey] = useState(0);
+  const [keyboard, setKeyboard] = useState(0);
+  const fullHeight = useRef(0);
+  const [rootHeight, setRootHeight] = useState(0);
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
   const stateRef = useRef<string | null>(null);
@@ -49,11 +52,28 @@ function ArugamamaScreen() {
     };
   }, []);
 
+  // KeyboardAvoidingView после закрытия клавиатуры оставлял полосу высотой с системную
+  // панель, поэтому отступ считаем сами и сбрасываем его явно.
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", (event) =>
+      setKeyboard(event.endCoordinates.height),
+    );
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  const windowResized = rootHeight > 0 && rootHeight < fullHeight.current - 80;
+  const keyboardPadding = keyboard > 0 && !windowResized ? keyboard + insets.bottom : 0;
+  const bottomInset = keyboard > 0 ? 0 : insets.bottom;
+
   useEffect(() => {
     web.current?.injectJavaScript(
-      `window.__insets&&window.__insets(${Math.round(insets.top)},${Math.round(insets.bottom)});true;`,
+      `window.__insets&&window.__insets(${Math.round(insets.top)},${Math.round(bottomInset)});true;`,
     );
-  }, [insets.bottom, insets.top]);
+  }, [bottomInset, insets.top]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -89,7 +109,17 @@ function ArugamamaScreen() {
   const source = useMemo(() => (html ? { html, baseUrl: BASE_URL } : null), [html]);
   const background = { backgroundColor: dark ? NIGHT : SAND };
   return (
-    <KeyboardAvoidingView behavior="height" style={[styles.fill, background]}>
+    <View
+      style={[styles.fill, background, { paddingBottom: keyboardPadding }]}
+      onLayout={(event) => {
+        const { height, width } = event.nativeEvent.layout;
+        // Поворот экрана меняет высоту без клавиатуры, тогда запоминаем новую.
+        if (keyboard === 0 || height > fullHeight.current || width > height) {
+          fullHeight.current = height;
+        }
+        setRootHeight(height);
+      }}
+    >
       <StatusBar style={dark ? "light" : "dark"} />
       {source ? (
         <WebView
@@ -113,7 +143,7 @@ function ArugamamaScreen() {
       ) : (
         <View style={styles.fill} />
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

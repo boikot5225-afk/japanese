@@ -110,6 +110,16 @@ PY
 )
 adb shell input tap $xy; sleep 3; adb shell input text Zaryadka; sleep 1; shot 4b-typing
 tap_text "Начать"; wait_text "Мысль вернулась"; wait_text "Zaryadka"
+# После клавиатуры приложение должно снова занять экран до самого низа.
+sleep 2; dump
+bottom=$(python3 - "$UI" <<'PY'
+import re,sys
+n=[n for n in re.findall(r"<node[^>]*>", open(sys.argv[1], encoding="utf8").read()) if 'class="android.webkit.WebView"' in n]
+print(max(int(re.search(r'\]\[-?\d+,(-?\d+)\]', x).group(1)) for x in n))
+PY
+)
+echo "низ приложения: $bottom из $H"
+[[ $bottom -ge $((H - 3)) ]] || fail "внизу полоса: $bottom из $H"
 tap_text "Сделал"; tap_text "Ещё одно дело"; wait_text "Убрать лишнее"; shot 4c-own
 tap_text "Разное"; tap_text "Посуда"; tap_text "Начать"; wait_text "Мысль вернулась"; shot 5-work
 adb shell am force-stop "$PKG"; sleep 1

@@ -68,7 +68,7 @@ class Garden {
   sand(P) { const g = this.g, { W, H } = this; g.globalAlpha = 1; g.fillStyle = P.sand; g.fillRect(0, 0, W, H); g.fillStyle = P.lo; g.globalAlpha = 0.55; for (let i = 0; i < (W * H) / 420; i++) g.fillRect(rnd(i) * W, rnd(i + 9999) * H, 1.2, 1.2); g.globalAlpha = 1; }
   edge(P) { const g = this.g, { W, H } = this; for (let i = 0; i < W / 22 + 2; i++) { g.fillStyle = i % 3 ? P.moss : P.m2; g.beginPath(); g.ellipse(i * 22 + 8 * rnd(i), H + 5, 19 + 9 * rnd(i + 3), 11 + 12 * rnd(i + 5), 0, 0, 7); g.fill(); } g.fillStyle = P.moss; g.fillRect(0, H - 4, W, 4); }
   /* p: доля расчёсанного песка; rake: показать грабли */
-  scene(list, { p = 1, faint = 1, rake = false, top = 0 } = {}) {
+  scene(list, { p = 1, faint = 1, rake = false, top = 0, picked = null } = {}) {
     if (!this.W) return; const g = this.g, { W, H } = this, P = pal(), rs = this.place(list);
     const n = Math.ceil((H - top) / GAP) + 1, strips = Math.ceil(n / PER), at = p * strips, cur = Math.min(strips - 1, Math.floor(at));
     this.sand(P); g.globalAlpha = faint;
@@ -77,7 +77,12 @@ class Garden {
       const [a, b] = span(Math.floor(i / PER)); if (b - a < 2) continue; const y = top + i * GAP + 5;
       this.groove((o) => { g.beginPath(); let last = 1e9; for (let x = a; x < b + 6; x += 6) { const X = Math.min(x, b), Y = this.bend(y, X, rs) + o; Math.abs(Y - last) > 9 ? g.moveTo(X, Y) : g.lineTo(X, Y); last = Y; } g.stroke(); }, P);
     }
-    for (const o of rs) { const [a, b] = span(Math.max(0, Math.min(strips - 1, Math.floor((o.Y - top) / GAP / PER)))); if (o.R > 2 && b > a && o.X >= a && o.X <= b) for (const k of [1.32, 1.56, 1.8]) this.groove((d) => { g.beginPath(); g.ellipse(o.X, o.Y + d, o.R * k, o.R * k * 0.95, 0, 0, 7); g.stroke(); }, P); }
+    for (const o of rs) { const [a, b] = span(Math.max(0, Math.min(strips - 1, Math.floor((o.Y - top) / GAP / PER)))); if (o.R > 2 && b > a && o.X >= a && o.X <= b) {
+      /* кольца не заходят на соседей */
+      const room = Math.min(...rs.map((q) => (q === o ? 1e9 : (Math.hypot(q.X - o.X, q.Y - o.Y) * o.R) / (o.R + q.R))));
+      for (const k of [1.32, 1.56, 1.8]) if (o.R * k <= room || k === 1.32) this.groove((d) => { g.beginPath(); g.ellipse(o.X, o.Y + d, o.R * k, o.R * k * 0.95, 0, 0, 7); g.stroke(); }, P);
+    } }
+    if (picked) { const o = rs.find((q) => q.seed === picked.seed && q.x === picked.x); if (o) { g.globalAlpha = 1; g.strokeStyle = P.ink; g.lineWidth = 3; g.beginPath(); g.ellipse(o.X, o.Y, o.R * 1.32, o.R * 1.25, 0, 0, 7); g.stroke(); } }
     g.globalAlpha = 1; [...rs].sort((a, b) => a.Y - b.Y).forEach((o) => this.item(o, P));
     if (rake && p < 1) { const q = at - cur, x = cur % 2 ? W * (1 - q) : W * q; this.rakeTool(x, this.bend(top + (cur * PER + PER / 2) * GAP, x, rs), cur % 2 ? 1 : -1, P); }
   }
