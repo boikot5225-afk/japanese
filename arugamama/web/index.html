@@ -38,9 +38,16 @@ nav .on{background:var(--moss2);color:#fff}
 .hero .top{pointer-events:none;position:absolute;z-index:1;left:20px;right:10px;top:8px;display:flex;align-items:center}
 .hero .top button{pointer-events:auto}.top b{flex:1;font-size:21px;font-weight:500}
 .home{flex:none;background:var(--moss);color:#f2f4e8;padding:8px 20px 12px;display:grid;gap:10px}
-.home .go{background:var(--pale);color:#1d2418;font-size:18px;min-height:58px}
+.home .go{background:var(--pale);color:#1d2418;font-size:18px;min-height:58px;padding:12px 14px}.home .row>.go:first-child{flex:2 1 0}.home .row>.go+.go{flex:1.1 1 0;background:#d9d1ff;color:#241a5e}
+.home .due{background:#d9d1ff;color:#241a5e;border-radius:14px;padding:10px 16px;min-height:50px;font-weight:600;text-align:left}
+.anch{display:flex;gap:8px}.anch button{flex:1 1 0;border:1.5px dashed var(--ln);border-radius:22px;padding:6px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.anch .ok{background:var(--moss2);border-style:solid;color:#fff}
 .home .alt{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}
+.home .alt.half{display:grid;justify-items:start;gap:0;flex:1 1 0;padding:8px 14px;align-content:center}.home .alt.half span:last-child{text-align:left;font-size:14px;line-height:1.25}
 .home .alt span:first-child{font-weight:600}.home .alt span:last-child{color:#cfd8c3;text-align:right}
+.want{background:var(--card);border-radius:18px;padding:16px;display:grid;gap:12px}.want p{font-size:19px;overflow-wrap:anywhere}.want .row button{min-height:48px;padding:8px 12px}
+.wave3{display:grid;gap:12px}.wave3 button{display:flex;align-items:center;gap:18px;background:var(--card);border-radius:18px;padding:14px 20px;font-size:20px;font-weight:600;text-align:left}.wave3 b{font:500 46px/1.1 "Noto Serif CJK JP","Noto Serif JP",serif;color:var(--vio)}
+.step{display:flex;align-items:center;gap:10px}.step button{border:1.5px solid var(--rule);border-radius:12px;min-width:52px;font-size:20px}.step output{min-width:66px;text-align:center;font-size:20px;font-weight:600}
+.quiet{color:#cfd8c3;text-decoration:underline;text-underline-offset:4px}
 /* списки */
 .list{display:grid;border-top:1px solid var(--rule)}
 .list button{display:grid;grid-template-columns:58px 1fr auto;gap:12px;align-items:center;text-align:left;padding:13px 0;border-bottom:1px solid var(--rule)}

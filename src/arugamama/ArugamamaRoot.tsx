@@ -1,9 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Notifications from "expo-notifications";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BackHandler,
   Keyboard,
+  Linking,
   StyleSheet,
   useColorScheme,
   Vibration,
@@ -14,6 +16,7 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
 import { speakJapanese } from "../audio/japaneseSpeech";
 import { buildInitialScript, parseWebMessage, withInitialScript } from "./bridge";
+import { askNotificationPermission, replaceReminders } from "./reminders";
 import { webAppHtml } from "./webAppHtml";
 
 const STORAGE_KEY = "arugamama.app.v1";
@@ -37,6 +40,7 @@ function ArugamamaScreen() {
   const insetsRef = useRef(insets);
   insetsRef.current = insets;
   const stateRef = useRef<string | null>(null);
+  const ready = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,6 +88,27 @@ function ArugamamaScreen() {
     return () => subscription.remove();
   }, []);
 
+  // Нажатие на уведомление открывает нужный экран, в том числе при холодном старте.
+  const response = Notifications.useLastNotificationResponse();
+  const pendingView = useRef<string | null>(null);
+  const openedId = useRef<string | null>(null);
+  const openPending = useCallback(() => {
+    if (!pendingView.current || !web.current || !ready.current) return;
+    web.current.injectJavaScript(
+      `window.__open&&window.__open(${JSON.stringify(pendingView.current)});true;`,
+    );
+    pendingView.current = null;
+  }, []);
+  useEffect(() => {
+    if (!response) return;
+    const key = `${response.notification.request.identifier}:${response.notification.date}`;
+    if (openedId.current === key) return;
+    openedId.current = key;
+    pendingView.current =
+      response.notification.request.content.data?.view === "decisions" ? "decisions" : "home";
+    openPending();
+  }, [openPending, response]);
+
   const onMessage = useCallback((event: WebViewMessageEvent) => {
     const message = parseWebMessage(event.nativeEvent.data);
     if (!message) return;
@@ -96,10 +121,23 @@ function ArugamamaScreen() {
       Vibration.vibrate(message.ms);
     } else if (message.type === "theme") {
       setDark(message.dark);
+    } else if (message.type === "reminders") {
+      void replaceReminders(message.items);
+    } else if (message.type === "askNotify") {
+      void askNotificationPermission()
+        .catch(() => false)
+        .then((granted) => {
+          web.current?.injectJavaScript(`window.__notify&&window.__notify(${granted});true;`);
+        });
+    } else if (message.type === "dial") {
+      void Linking.openURL("tel:112").catch(() => undefined);
+    } else if (message.type === "ready") {
+      ready.current = true;
+      openPending();
     } else if (message.type === "exit") {
       BackHandler.exitApp();
     }
-  }, []);
+  }, [openPending]);
 
   const restartWeb = () => {
     setHtml(withInitialScript(webAppHtml, buildInitialScript(stateRef.current, insetsRef.current)));

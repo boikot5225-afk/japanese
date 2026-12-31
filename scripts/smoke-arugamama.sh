@@ -49,8 +49,11 @@ tap_text() {
     dump
     xy=$(python3 - "$UI" "$1" <<'PY'
 import re,sys
-for node in re.findall(r"<node[^>]*>", open(sys.argv[1], encoding="utf8").read()):
-    if f'text="{sys.argv[2]}"' in node:
+nodes = re.findall(r"<node[^>]*>", open(sys.argv[1], encoding="utf8").read())
+exact = [n for n in nodes if f' text="{sys.argv[2]}"' in n]
+ends = [n for n in nodes if re.search(r' text="[^"]*' + re.escape(sys.argv[2]) + '"', n)]
+for node in exact + ends:
+    if True:
         x1,y1,x2,y2 = map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', node).groups())
         if x2 > x1 and y2 > y1:
             print((x1+x2)//2, (y1+y2)//2); break
@@ -89,6 +92,7 @@ else
   sleep 45
 fi
 adb install -r "$1"
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 adb logcat -c
 adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
 wait_text "Начать сразу"; shot 1-intro
@@ -120,7 +124,37 @@ PY
 )
 echo "низ приложения: $bottom из $H"
 [[ $bottom -ge $((H - 3)) ]] || fail "внизу полоса: $bottom из $H"
-tap_text "Сделал"; tap_text "Ещё одно дело"; wait_text "Убрать лишнее"; shot 4c-own
+tap_text "Сделал"; tap_until "В сад" "Качает"
+
+# Отложенное решение и настоящее уведомление: переводим часы за срок.
+tap_until "Качает" "Куда качает"; tap_until "Несёт вверх" "Сейчас волна вверх"; shot 4d-wave
+tap_until "Решу завтра" "Что тянет сделать"
+dump
+xy=$(python3 - "$UI" <<'PY'
+import re,sys
+n=next(n for n in re.findall(r"<node[^>]*>", open(sys.argv[1], encoding="utf8").read()) if "android.widget.EditText" in n)
+a=list(map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n).groups()))
+print((a[0]+a[2])//2, (a[1]+a[3])//2)
+PY
+)
+adb shell input tap $xy; sleep 2; adb shell input text Kupit; sleep 1; adb shell input keyevent 66
+wait_text "Пока закрыто"; sleep 4; shot 4e-later
+adb shell dumpsys alarm | grep -q "$PKG" || fail "напоминание не запланировано"
+adb shell input keyevent 3; sleep 2
+adb root >/dev/null 2>&1 || true; sleep 4; adb wait-for-device
+adb shell settings put global auto_time 0
+adb shell date "$(date -u -d '+36 hours' +%m%d1305%Y.00)"
+seen=""
+for _ in $(seq 1 45); do
+  if adb shell dumpsys notification --noredact | grep -q "Ещё хочешь"; then seen=1; break; fi
+  sleep 4
+done
+[[ -n "$seen" ]] || fail "уведомление не пришло"
+if adb shell dumpsys notification --noredact | grep -q "Kupit"; then fail "текст решения попал в уведомление"; fi
+echo "уведомление пришло"
+adb shell cmd statusbar expand-notifications; sleep 3; shot 4f-notification
+tap_until "Ещё хочешь?" "Ещё хочу"; shot 4g-decision
+tap_until "Ещё хочу" "Какой самый маленький шаг"; wait_text "Убрать лишнее"; shot 4c-own
 tap_text "Разное"; tap_text "Посуда"; tap_text "Начать"; wait_text "Мысль вернулась"; shot 5-work
 adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -W -n "$PKG/.MainActivity" >/dev/null

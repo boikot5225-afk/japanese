@@ -6,14 +6,33 @@ const calm = matchMedia("(prefers-reduced-motion:reduce)"), night = matchMedia("
 const KEY = "arugamama.app.v1";
 
 /* ---------- память ---------- */
-const blank = () => ({ v: 1, seen: false, tapped: false, deeds: [], own: [], lessons: {}, signs: {}, garden: [], planted: 0, cur: null, set: { theme: "auto", penOnly: false, buzz: true } });
-const revive = (raw) => { const b = blank(); try { const d = typeof raw === "string" ? JSON.parse(raw) : raw; if (d && d.v === 1) return { ...b, ...d, deeds: Array.isArray(d.deeds) ? d.deeds : [], garden: Array.isArray(d.garden) ? d.garden : [], own: Array.isArray(d.own) ? d.own.filter((x) => typeof x === "string") : [], set: { ...b.set, ...d.set } }; } catch {} return b; };
+const blank = () => ({ v: 1, seen: false, tapped: false, deeds: [], own: [], later: [], tally: { put: 0, yes: 0, no: 0 }, anchors: [], lessons: {}, signs: {}, garden: [], planted: 0, cur: null, set: { theme: "auto", penOnly: false, buzz: true, notify: null, askAt: 13 } });
+const revive = (raw) => { const b = blank(); try { const d = typeof raw === "string" ? JSON.parse(raw) : raw; if (d && d.v === 1) return { ...b, ...d, deeds: Array.isArray(d.deeds) ? d.deeds : [], garden: Array.isArray(d.garden) ? d.garden : [], later: Array.isArray(d.later) ? d.later : [], anchors: Array.isArray(d.anchors) ? d.anchors : [], tally: { ...b.tally, ...d.tally }, own: Array.isArray(d.own) ? d.own.filter((x) => typeof x === "string") : [], set: { ...b.set, ...d.set } }; } catch {} return b; };
 let stored = window.__STATE__ ?? null; if (stored == null && !native) try { stored = localStorage.getItem(KEY); } catch {}
 let db = revive(stored);
 const save = () => { if (demo) return; const s = JSON.stringify(db); if (native) post({ type: "save", state: s }); else try { localStorage.setItem(KEY, s); } catch {} };
 const buzz = (ms = 14) => { if (db.set.buzz && !demo) post({ type: "buzz", ms }); };
 const say = (t) => { if (native) return post({ type: "speak", text: t }); try { const u = new SpeechSynthesisUtterance(t); u.lang = "ja-JP"; u.rate = 0.82; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} };
 const theme = () => { const d = db.set.theme === "dark" || (db.set.theme === "auto" && night.matches); root.classList.toggle("dark", d); post({ type: "theme", dark: d }); now.draw?.(); };
+
+/* ---------- напоминания ---------- */
+const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const hhmm = (h, m) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+/* ближайший дневной час, до которого не меньше восьми часов: ночью это тот же день после сна */
+const nextNoon = (from = Date.now()) => { const d = new Date(from); d.setHours(db.set.askAt, 0, 0, 0); while (d.getTime() - from < 8 * 36e5) d.setDate(d.getDate() + 1); return d.getTime(); };
+const whenAsk = (t) => { const d = new Date(t), k = dayKey(t), n = new Date(); n.setDate(n.getDate() + 1); return `${k === dayKey() ? "сегодня" : k === dayKey(n.getTime()) ? "завтра" : d.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })} в ${hhmm(d.getHours(), d.getMinutes())}`; };
+const due = () => db.later.filter((x) => x.at <= Date.now());
+/* Текст решения в уведомление не попадает: его видно на заблокированном экране. */
+function remind() {
+  if (demo) return; const items = [], now0 = Date.now();
+  if (db.set.notify) {
+    for (const at of new Set(db.later.map((x) => x.at))) if (at > now0) items.push({ id: `later-${at}`, at, title: "Ещё хочешь?", body: "Ты отложил решение до сегодня. Посмотри на него днём.", view: "decisions" });
+    for (const a of db.anchors) for (let i = 0; i < 14; i++) { const d = new Date(); d.setDate(d.getDate() + i); d.setHours(a.h, a.m, 0, 0); if (d.getTime() > now0 && !a.marks?.[dayKey(d.getTime())]) items.push({ id: `anchor-${a.id}-${i}`, at: d.getTime(), title: a.text, body: "Опора дня. Хватит и пяти минут, при любом настроении.", view: "home" }); }
+  }
+  post({ type: "reminders", items: items.sort((a, b) => a.at - b.at).slice(0, 60) });
+}
+const wantNotify = () => { if (db.set.notify === null) { db.set.notify = true; save(); post({ type: "askNotify" }); } remind(); };
+window.__notify = (ok) => { db.set.notify = !!ok; save(); remind(); if (now.v === "settings") show("settings"); };
 
 /* ---------- экраны ---------- */
 let now = {}, stack = [], demo = null, penSeen = false, token = 0;
@@ -88,17 +107,20 @@ function tellGarden(st, list) {
 }
 
 VIEWS.home = () => {
-  view.className = "homev"; const cur = db.cur, day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), rest = PRACTICES.slice(1), pr = rest[day % rest.length], ls = LESSONS.find((l) => !db.lessons[l.id]);
+  view.className = "homev"; const cur = db.cur, ask = due(), day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), rest = PRACTICES.slice(2), pr = rest[day % rest.length], ls = LESSONS.find((l) => !db.lessons[l.id]);
   view.innerHTML = `<div class="hero"><div class="top"><b lang="ja">あるがまま</b><button data-go="settings">Настройки</button></div><canvas id="c" role="img" aria-label="Твой сад"></canvas></div><div class="home">
-  ${cur ? '<button class="go now" id="now"></button>' : '<button class="go" data-go="stone">Мысль крутится</button>'}
-  <button class="alt" data-go="${pr.id}"><span>${pr.t}</span><span>${pr.d}</span></button>
-  ${ls ? `<button class="alt" data-go="lesson" data-a="${ls.id}"><span>Урок ${LESSONS.indexOf(ls) + 1}</span><span>${ls.title}</span></button>` : '<button class="alt" data-go="words"><span>Все уроки пройдены</span><span>Повторить слова</span></button>'}</div>`;
+  ${cur ? '<button class="go now" id="now"></button>' : '<div class="row"><button class="go" data-go="stone">Мысль крутится</button><button class="go" data-go="wave">Качает</button></div>'}
+  ${ask.length ? `<button class="due" data-go="decisions">Отложенное решение: ещё хочешь?</button>` : ""}
+  ${db.anchors.length ? '<div class="anch" id="anch"></div>' : ""}
+  <div class="row"><button class="alt half" data-go="${pr.id}"><span>${pr.t}</span><span>${pr.d}</span></button>
+  ${ls ? `<button class="alt half" data-go="lesson" data-a="${ls.id}"><span>Урок ${LESSONS.indexOf(ls) + 1}</span><span>${ls.title}</span></button>` : '<button class="alt half" data-go="words"><span>Уроки пройдены</span><span>Повторить слова</span></button>'}</div></div>`;
+  for (const a of db.anchors) { const b = document.createElement("button"), ok = !!a.marks?.[dayKey()]; b.textContent = `${ok ? "✓ " : ""}${a.text}`; b.className = ok ? "ok" : ""; b.setAttribute("aria-pressed", ok); b.onclick = () => { mark(a); show("home"); }; $("anch").append(b); }
   const st = stage($("c"), () => { st.G.scene(garden(), { top: 52, picked: st.picked }); st.G.edge(pal()); });
   st.size(); tellGarden(st, garden);
   if (cur) { const tick = () => { const l = Math.ceil((cur.start + cur.dur - Date.now()) / 6e4); $("now").textContent = `Идёт дело: ${name(cur.deed)}${l > 0 ? `, ещё ${l} мин` : ""}`; }; tick(); $("now").onclick = () => go("stone", "resume"); const t = setInterval(tick, 5000), c = now.clean; now.clean = () => { clearInterval(t); c?.(); }; }
 };
 VIEWS.practices = () => { view.innerHTML = `<div class="page"><h1>Что сейчас ближе?</h1><p class="soft">Выбирай по состоянию, а не по порядку. Каждая практика оставляет что-нибудь в саду.</p><div class="list">${PRACTICES.map((p) => `<button data-go="${p.id}"><i lang="ja">${p.jp}</i><span><b>${p.t}</b><span class="soft">${p.d}</span></span><small>${p.time}</small></button>`).join("")}</div></div>`; };
-VIEWS.path = () => { const n = LESSONS.filter((l) => db.lessons[l.id]).length; view.innerHTML = `<div class="page"><h1>Десять уроков</h1><p class="soft">Каждый на две минуты: идея Мориты, японское слово и практика. ${n ? `Пройдено ${n} из 10.` : "Можно с любого места."}</p><div class="list">${LESSONS.map((l, i) => `<button data-go="lesson" data-a="${l.id}" class="${db.lessons[l.id] ? "done" : ""}"><i>${i + 1}</i><span><b>${l.title}</b><span class="soft" lang="ja">${l.jp}</span></span><small>${db.lessons[l.id] ? "пройден" : ""}</small></button>`).join("")}</div></div>`; };
+VIEWS.path = () => { const n = LESSONS.filter((l) => db.lessons[l.id]).length; view.innerHTML = `<div class="page"><h1>Одиннадцать уроков</h1><p class="soft">Каждый на две минуты: идея Мориты, японское слово и практика. ${n ? `Пройдено ${n} из ${LESSONS.length}.` : "Можно с любого места."}</p><div class="list">${LESSONS.map((l, i) => `<button data-go="lesson" data-a="${l.id}" class="${db.lessons[l.id] ? "done" : ""}"><i>${i + 1}</i><span><b>${l.title}</b><span class="soft" lang="ja">${l.jp}</span></span><small>${db.lessons[l.id] ? "пройден" : ""}</small></button>`).join("")}</div></div>`; };
 
 VIEWS.lesson = (id) => {
   const l = LESSONS.find((x) => x.id === id), n = l.cards.length + 1; let k = 0;
@@ -129,8 +151,8 @@ const MINS = [5, 10, 20, 40], RS = [[.56, .4], [.25, .66], [.36, .24], [.8, .26]
 let S = null;
 VIEWS.stone = (arg) => {
   const fresh = () => ({ step: "think", strokes: [], stones: [], deed: null, mins: 10, start: 0, dur: 0, ghost: null, fly: 0 });
-  if (arg === "resume" && db.cur) S = { ...fresh(), ...db.cur, step: "work" }; else if (arg === "do") S = { ...fresh(), step: "do" }; else S = fresh();
-  let cat = !demo && db.own.length ? OWN : null, edit = false, live = null, tick = 0;
+  if (arg === "resume" && db.cur) S = { ...fresh(), ...db.cur, step: "work" }; else if (arg === "do" || arg?.go === "do") S = { ...fresh(), step: "do", mins: arg.mins ?? 10 }; else S = fresh();
+  let cat = arg?.cat ?? (!demo && db.own.length ? OWN : null), edit = false, live = null, tick = 0;
   prac("Камень и дело", "", "", "", demo ? '<button data-back>Закончить показ</button>' : '<button id="how">Показать</button>');
   if (!demo) $("how").onclick = startDemo;
   const prog = () => (S.step === "work" ? Math.min(1, (Date.now() - S.start) / S.dur) : 1);
@@ -163,7 +185,7 @@ VIEWS.stone = (arg) => {
   const step = (s) => {
     S.step = s; const el = $("panel");
     if (s === "think") { tell("Что крутится в голове?", "Напиши одну мысль, как есть. Не исправляй и не отвечай ей."); el.innerHTML = '<div class="row"><button class="alt" id="undo">Отменить черту</button><button class="go" id="ok">Пусть будет</button></div>'; $("undo").onclick = undo; $("ok").onclick = letBe; }
-    if (s === "do") { tell("Что сделать руками?", S.stones.length ? "Мысль пусть лежит. Набери дело, напиши на песке или выбери." : "Набери дело, напиши на песке или выбери."); el.innerHTML = `<form id="ownf" class="add"><input id="own" maxlength="60" placeholder="Напиши своё дело" aria-label="Своё дело" autocomplete="off" enterkeyhint="go"></form><div class="row chips scr" id="cats"></div><div class="chips two" id="chips"></div><div class="row chips" id="mins">${MINS.map((m) => `<button data-m="${m}">${m} мин</button>`).join("")}</div><div class="row"><button class="go" id="ok">Начать</button></div>`;
+    if (s === "do") { if (arg?.want != null && !S.asked) { S.asked = true; tell("Какой самый маленький шаг?", arg.want ? `Ты хотел: ${arg.want}` : "Один шаг, который легко отменить."); } else tell("Что сделать руками?", S.stones.length ? "Мысль пусть лежит. Набери дело, напиши на песке или выбери." : "Набери дело, напиши на песке или выбери."); el.innerHTML = `<form id="ownf" class="add"><input id="own" maxlength="60" placeholder="Напиши своё дело" aria-label="Своё дело" autocomplete="off" enterkeyhint="go"></form><div class="row chips scr" id="cats"></div><div class="chips two" id="chips"></div><div class="row chips" id="mins">${MINS.map((m) => `<button data-m="${m}">${m} мин</button>`).join("")}</div><div class="row"><button class="go" id="ok">Начать</button></div>`;
       $("own").oninput = () => { const v = $("own").value.trim(); S.deed = v ? { text: v } : null; if (v) S.strokes = []; sync(); draw(); };
       $("own").onfocus = () => view.classList.add("typing"); $("own").onblur = () => setTimeout(() => view.classList.remove("typing"), 120);
       $("ownf").onsubmit = (e) => { e.preventDefault(); if (S.deed) begin(); };
@@ -200,6 +222,54 @@ async function startDemo() {
   } catch (e) { if (e !== "stop") throw e; }
 }
 function stopDemo() { if (!demo) return; const f = demo.from; demo = null; $("pen").style.opacity = 0; $("pen").style.transition = ""; show(f); }
+
+/* ---------- волна ---------- */
+VIEWS.wave = () => { view.innerHTML = bar("Волна") + `<div class="page"><h1>Куда качает?</h1><p class="soft">Не измеряй и не ищи причину. Просто заметь направление.</p><div class="wave3">${WAVES.map((w) => `<button data-go="surf" data-a="${w.id}"><b lang="ja">${w.jp}</b>${w.t}</button>`).join("")}</div>${db.later.length ? '<button class="alt" data-go="decisions" style="width:100%">Отложенные решения</button>' : ""}</div>`; };
+VIEWS.surf = (id) => {
+  const w = WAVES.find((x) => x.id === id);
+  prac("波 · なみ", w.h, w.p, `<p>Камень на волне не управляет морем, но и не уплывает.</p><div class="row"><button class="alt" id="lt">Решу завтра</button><button class="go" id="do">Одно дело</button></div>${id === "down" ? '<button class="quiet" data-go="help">Совсем тяжело</button>' : ""}`, '<button data-say="なみ" aria-label="Послушать" style="color:var(--vio)"><svg width="24" height="24" ' + SAY.slice(5) + "</button>");
+  $("lt").onclick = () => go("later"); $("do").onclick = () => { stack = [["home"]]; show("stone", { go: "do", cat: w.cat, mins: w.mins }); };
+  const draw = (ms = 0) => {
+    const g = st.g, { W, H } = st, P = pal(), t = calm.matches ? 2 : ms / 1000, dk = isDark(), sky = g.createLinearGradient(0, 0, 0, H * .6); sky.addColorStop(0, dk ? "#1d262c" : "#c3d3d3"); sky.addColorStop(1, dk ? "#3a474c" : "#eceadf"); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    const A = H * .055, sea = dk ? ["#33505a", "#27424c", "#1c333d", "#13262f"] : ["#8db1b8", "#6b97a2", "#4a7785", "#2f5a69"], top = (i, x) => H * (.4 + .15 * i) + Math.sin(x / (W * (.13 + .03 * i)) + t * (.9 - .12 * i) + i * 2) * A * (1 + .25 * i) + Math.sin(x / (W * .05) + t * 1.6 + i) * A * .2;
+    sea.forEach((c, i) => { if (i === 2) { const o = { x: .5, y: 0, r: .13, seed: 4, X: W * .5, Y: H * .66, R: st.G.unit() * .15 }; st.G.stone(o, P); } g.fillStyle = c; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W + 6; x += 6) g.lineTo(x, top(i, x)); g.lineTo(W, H); g.fill(); g.strokeStyle = dk ? "#a9c3c955" : "#ffffffaa"; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= W + 6; x += 6) g.lineTo(x, top(i, x)); g.stroke(); });
+    st.G.edge(P);
+  };
+  const st = stage($("c"), draw); st.size(); loop(draw);
+};
+VIEWS.help = () => { view.innerHTML = bar("Совсем тяжело") + '<div class="page"><h1>Не оставайся с этим один</h1><p class="txt">Когда так тяжело, упражнения не главное. Напиши или позвони человеку, которому доверяешь, прямо сейчас. Можно одной фразой: «Мне плохо, побудь со мной на связи».</p><p class="txt">Если приходят мысли о том, чтобы навредить себе или не жить, или ты в опасности, звони 112.</p></div><div class="foot row"><button class="go" id="dial">Набрать 112</button></div>'; $("dial").onclick = () => post({ type: "dial" }); };
+
+/* ---------- решу завтра ---------- */
+VIEWS.later = () => {
+  let strokes = [], live = null; prac("Решу завтра", "Что тянет сделать?", `Запиши и закрой. Спрошу ${whenAsk(nextNoon())}. Срочное и про здоровье не откладывай.`, '<form class="add" id="f"><input id="lt" maxlength="140" placeholder="Например: бросить всё" aria-label="Что хочется решить" autocomplete="off" enterkeyhint="done"></form><div class="row"><button class="alt" id="undo">Отменить черту</button><button class="go" id="ok">Решу завтра</button></div>');
+  const draw = () => { st.G.scene([{ k: "stone", x: .86, y: .74, r: .1, seed: 4 }], { faint: .5 }); st.G.ink(strokes, pal().ink); st.G.edge(pal()); }, st = stage($("c"), draw), sync = () => { $("ok").disabled = !strokes.length && !$("lt").value.trim(); $("undo").disabled = !strokes.length; draw(); };
+  st.resized = (w) => { if (w) strokes.forEach((s) => s.forEach((q) => { q[0] *= st.W / w; q[1] *= st.W / w; })); };
+  pen($("c"), { down: (q) => { $("lt").blur(); $("lt").value = ""; live = [fine(q)]; strokes.push(live); sync(); }, move: (q) => { if (!live) return; const l = live[live.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) < 1.2) return; live.push(fine(q, l)); draw(); }, up: () => (live = null) });
+  $("lt").oninput = () => { if ($("lt").value.trim()) strokes = []; sync(); }; $("lt").onfocus = () => view.classList.add("typing"); $("lt").onblur = () => setTimeout(() => view.classList.remove("typing"), 120);
+  $("undo").onclick = () => { strokes.pop(); sync(); };
+  const keep = () => { const text = $("lt").value.trim(); if (!text && !strokes.length) return; db.later.push({ t: Date.now(), at: nextNoon(), ...(strokes.length ? { ink: strokes.map((s) => s.filter((_, i) => i % 2 === 0 || i === s.length - 1).map((q) => [Math.round(q[0]), Math.round(q[1])])) } : { text }) }); db.tally.put++; buzz(); save(); wantNotify(); stack = [["home"]]; show("decisions", "kept"); };
+  $("ok").onclick = keep; $("f").onsubmit = (e) => { e.preventDefault(); keep(); }; st.size(); sync();
+};
+VIEWS.decisions = (arg) => {
+  const T = db.tally, ready = due(), wait = db.later.filter((x) => x.at > Date.now());
+  view.innerHTML = bar("Решу завтра") + `<div class="page"><h1>${ready.length ? "Ещё хочешь?" : wait.length ? "Пока закрыто" : "Ничего не отложено"}</h1><p class="soft">${ready.length ? "Сейчас день и волна другая. Любой ответ годится." : wait.length ? `${arg === "kept" ? "Записал. " : ""}Спрошу ${whenAsk(Math.min(...wait.map((x) => x.at)))}. До этого времени можно не думать.` : "Когда на волне захочется что-то решить, запиши это сюда."}</p><div id="cards" style="display:grid;gap:12px"></div>${T.yes + T.no >= 3 ? `<p class="txt">Решений с ответом: ${T.yes + T.no}. Днём ты всё ещё хотел ${T.yes}, отпустил ${T.no}.</p>` : ""}<button class="alt" data-go="later" style="width:100%">Отложить решение</button></div>`;
+  const drop = (x) => { db.later = db.later.filter((y) => y !== x); save(); remind(); };
+  for (const x of [...ready, ...wait]) {
+    const ok = x.at <= Date.now(), c = document.createElement("div"), r = document.createElement("div"); c.className = "want"; r.className = "row"; if (x.ink) c.append(label(x, isDark() ? "#eceae0" : "#1d2418")); else { const p = document.createElement("p"); p.textContent = x.text; c.append(p); }
+    const add = (t, cls, f) => { const b = document.createElement("button"); b.className = cls; b.textContent = t; b.onclick = f; r.append(b); };
+    if (ok) { add("Ещё хочу", "go", () => { db.tally.yes++; drop(x); stack = [["home"]]; show("stone", { go: "do", want: x.text || "" }); }); add("Ещё день", "alt", () => { x.at = nextNoon(); save(); remind(); show("decisions"); }); }
+    else { const s = document.createElement("span"); s.className = "soft"; s.textContent = `Спрошу ${whenAsk(x.at)}`; c.append(s); }
+    add("Уже не хочу", "alt", () => { db.tally.no++; drop(x); show("decisions"); }); c.append(r); $("cards").append(c);
+  }
+};
+
+/* ---------- опоры дня ---------- */
+function mark(a) { const k = dayKey(), ref = `${a.id}:${k}`; a.marks ??= {}; if (a.marks[k]) { delete a.marks[k]; db.deeds = db.deeds.filter((d) => d.ref !== ref); } else { a.marks[k] = 1; db.deeds.unshift({ t: Date.now(), text: a.text, ref }); buzz(); } const old = dayKey(Date.now() - 40 * 864e5); for (const d of Object.keys(a.marks)) if (d < old) delete a.marks[d]; save(); remind(); }
+VIEWS.anchors = () => {
+  let h = 10, m = 0; view.innerHTML = bar("Опоры дня") + `<div class="page"><h1>Одно-два дела в своё время</h1><p class="soft">День держится на них, а не на настроении. Бери такое, что сделаешь и в плохой день. Пропуск ничего не обнуляет.</p><div id="cards" style="display:grid;gap:12px"></div>${db.anchors.length < 2 ? '<form id="f" style="display:grid;gap:12px"><div class="add"><input id="an" maxlength="40" placeholder="Пройтись" aria-label="Опора" autocomplete="off"></div><div class="step"><button type="button" id="mn" aria-label="Раньше">−</button><output id="tm">10:00</output><button type="button" id="pl" aria-label="Позже">+</button><button class="go" style="flex:1;font-size:16px">Добавить</button></div></form>' : '<p class="soft">Двух достаточно. Больше опор труднее держать, когда качает.</p>'}</div>`;
+  for (const a of db.anchors) { const c = document.createElement("div"), p = document.createElement("p"), r = document.createElement("div"), b = document.createElement("button"), s = document.createElement("span"); c.className = "want"; p.textContent = a.text; const n = Object.keys(a.marks || {}).filter((d) => d > dayKey(Date.now() - 7 * 864e5)).length; s.className = "soft"; s.textContent = `Каждый день в ${hhmm(a.h, a.m)}${n ? `. За неделю: ${n}` : ""}`; r.className = "row"; b.className = "alt"; b.textContent = "Убрать"; b.onclick = () => { db.anchors = db.anchors.filter((x) => x !== a); save(); remind(); show("anchors"); }; r.append(b); c.append(p, s, r); $("cards").append(c); }
+  if ($("f")) { const set = (d) => { const t = (h * 60 + m + d + 1440) % 1440; h = Math.floor(t / 60); m = t % 60; $("tm").textContent = hhmm(h, m); }; $("mn").onclick = () => set(-30); $("pl").onclick = () => set(30); $("f").onsubmit = (e) => { e.preventDefault(); const text = $("an").value.trim(); if (!text) return $("an").focus(); db.anchors.push({ id: Date.now().toString(36), text, h, m, marks: {} }); save(); wantNotify(); show("anchors"); }; }
+};
 
 /* ---------- один знак ---------- */
 VIEWS.sign = () => {
@@ -294,7 +364,7 @@ VIEWS.grown = ({ kind, it }) => { prac("Твой сад", `В саду приб�
 /* ---------- дневник ---------- */
 VIEWS.diary = () => {
   const week = db.deeds.filter((d) => Date.now() - d.t < 7 * 864e5).length, w = (n) => (n % 10 === 1 && n % 100 !== 11 ? "дело" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "дела" : "дел");
-  view.innerHTML = `<div class="page"><h1>Что я сделал</h1><p class="soft">Только дела, глаголом и мелко. Мысли здесь не хранятся, чтобы их не перечитывать.${week ? ` За неделю ${week} ${w(week)}.` : ""}</p><form class="add" id="f"><input id="in" maxlength="80" placeholder="Вынес мусор" autocomplete="off" aria-label="Сделанное дело"><button class="go">Записать</button></form><div class="log" id="log"></div></div>`;
+  view.innerHTML = `<div class="page"><h1>Что я сделал</h1><p class="soft">Только дела, глаголом и мелко. Мысли здесь не хранятся, чтобы их не перечитывать.${week ? ` За неделю ${week} ${w(week)}.` : ""}</p><button class="alt" data-go="anchors" style="width:100%">Опоры дня${db.anchors.length ? `: ${db.anchors.length}` : ""}</button><form class="add" id="f"><input id="in" maxlength="80" placeholder="Вынес мусор" autocomplete="off" aria-label="Сделанное дело"><button class="go">Записать</button></form><div class="log" id="log"></div></div>`;
   const log = $("log"); if (!db.deeds.length) log.innerHTML = '<p class="soft">Первое дело появится здесь.</p>'; let last = "";
   for (const d of db.deeds) { const t = new Date(d.t), day = t.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" }); if (day !== last) { last = day; const h = document.createElement("p"); h.className = "day"; h.textContent = day; log.append(h); } const r = document.createElement("div"), s = document.createElement("span"); s.textContent = t.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }); r.append(label(d, isDark() ? "#eceae0" : "#1d2418"), s); log.append(r); }
   $("f").onsubmit = (e) => { e.preventDefault(); const v = $("in").value.trim(); if (!v) return; db.deeds.unshift({ t: Date.now(), text: v }); save(); show("diary"); };
@@ -302,11 +372,11 @@ VIEWS.diary = () => {
 
 /* ---------- настройки и знакомство ---------- */
 VIEWS.settings = () => {
-  let sure = 0; const T = { auto: "как в телефоне", light: "светлая", dark: "тёмная" }; view.innerHTML = bar("Настройки") + `<div class="page"><div><button class="set" id="th"><span>Тема</span><em>${T[db.set.theme]}</em></button><button class="set" id="po"><span>Рисовать только стилусом<br><span class="soft">Палец и ладонь не оставляют следов</span></span><em>${db.set.penOnly ? "да" : "нет"}</em></button><button class="set" id="bz"><span>Вибрация</span><em>${db.set.buzz ? "да" : "нет"}</em></button><button class="set" id="sh"><span>Показать, как пользоваться</span><em>30 секунд</em></button><button class="set" id="cl"><span>Стереть сад, дела и уроки</span><em id="clt">стереть</em></button></div>
+  let sure = 0; const T = { auto: "как в телефоне", light: "светлая", dark: "тёмная" }; view.innerHTML = bar("Настройки") + `<div class="page"><div><button class="set" id="th"><span>Тема</span><em>${T[db.set.theme]}</em></button><button class="set" id="po"><span>Рисовать только стилусом<br><span class="soft">Палец и ладонь не оставляют следов</span></span><em>${db.set.penOnly ? "да" : "нет"}</em></button><button class="set" id="bz"><span>Вибрация</span><em>${db.set.buzz ? "да" : "нет"}</em></button><button class="set" id="nt"><span>Напоминания<br><span class="soft">Опоры и отложенные решения, без текста решения</span></span><em>${db.set.notify ? "да" : "нет"}</em></button><button class="set" id="aa"><span>Когда спрашивать про решения</span><em>${hhmm(db.set.askAt, 0)}</em></button><button class="set" id="sh"><span>Показать, как пользоваться</span><em>30 секунд</em></button><button class="set" id="cl"><span>Стереть сад, дела и уроки</span><em id="clt">стереть</em></button></div>
   <h2>О методе</h2><p class="txt">«Аругамама» построена на идеях японской терапии Мориты. Это упражнения для обычной тревоги и привычки гонять мысли по кругу, а не лечение: доказательств у метода пока мало, и врача приложение не заменит.</p><p class="txt">Если тревога неделями мешает спать, есть или работать, сходи к врачу или психотерапевту. Если приходят мысли о том, чтобы не жить, не оставайся с ними один: позвони 112 или близкому человеку прямо сейчас.</p>
-  <p class="soft">Всё хранится только на этом телефоне и никуда не отправляется. Порядок черт: KanjiVG, © Ulrich Apel и соавторы, CC BY-SA 3.0. Голос: синтез речи телефона.</p></div>`;
-  $("th").onclick = () => { db.set.theme = { auto: "light", light: "dark", dark: "auto" }[db.set.theme]; save(); theme(); show("settings"); }; $("po").onclick = () => { db.set.penOnly = !db.set.penOnly; save(); show("settings"); }; $("bz").onclick = () => { db.set.buzz = !db.set.buzz; save(); buzz(20); show("settings"); }; $("sh").onclick = startDemo;
-  $("cl").onclick = () => { if (!sure++) return void ($("clt").textContent = "точно?"); db = { ...blank(), seen: true, set: db.set }; save(); $("clt").textContent = "стёрто"; sure = 0; };
+  <p class="soft">Всё хранится только на этом телефоне и никуда не отправляется. Отложенное решение удаляется после ответа, остаётся только счёт. Порядок черт: KanjiVG, © Ulrich Apel и соавторы, CC BY-SA 3.0. Голос: синтез речи телефона.</p></div>`;
+  $("th").onclick = () => { db.set.theme = { auto: "light", light: "dark", dark: "auto" }[db.set.theme]; save(); theme(); show("settings"); }; $("po").onclick = () => { db.set.penOnly = !db.set.penOnly; save(); show("settings"); }; $("bz").onclick = () => { db.set.buzz = !db.set.buzz; save(); buzz(20); show("settings"); }; $("nt").onclick = () => { db.set.notify = !db.set.notify; save(); if (db.set.notify) post({ type: "askNotify" }); remind(); show("settings"); }; $("aa").onclick = () => { const o = [11, 13, 16, 19]; db.set.askAt = o[(o.indexOf(db.set.askAt) + 1) % o.length]; db.later.forEach((x) => { if (x.at > Date.now()) { const d = new Date(x.at); d.setHours(db.set.askAt, 0, 0, 0); x.at = d.getTime(); } }); save(); remind(); show("settings"); }; $("sh").onclick = startDemo;
+  $("cl").onclick = () => { if (!sure++) return void ($("clt").textContent = "точно?"); db = { ...blank(), seen: true, set: db.set }; save(); remind(); $("clt").textContent = "стёрто"; sure = 0; };
 };
 VIEWS.intro = () => { view.className = "homev"; view.innerHTML = '<div class="hero"><canvas id="c"></canvas></div><div class="home" style="gap:14px;padding-top:12px;padding-bottom:calc(18px + var(--sb))"><h1><span lang="ja">あるがまま</span>, «как есть»</h1><p>Тревожную мысль здесь не прогоняют. Её записывают, кладут камнем в сад и идут делать что-нибудь простое. Камень остаётся, сад растёт вокруг.</p><button class="go" id="a">Показать за полминуты</button><button class="alt" id="b" style="justify-content:center">Начать сразу</button></div>'; const st = stage($("c"), () => { st.G.scene(BASE); st.G.edge(pal()); }); st.size(); const s = () => { db.seen = true; save(); }; $("a").onclick = () => { s(); startDemo(); }; $("b").onclick = () => { s(); go("home"); }; };
 
@@ -314,5 +384,7 @@ window.addEventListener("keydown", (e) => { if (e.key === "Escape") back(); });
 night.addEventListener("change", theme);
 window.__insets = (t, b) => { root.style.setProperty("--st", t + "px"); root.style.setProperty("--sb", b + "px"); };
 if (window.__INSETS__) window.__insets(...window.__INSETS__);
-theme(); show(db.seen ? "home" : "intro"); post({ type: "ready" });
+window.__open = (v) => { if (demo) stopDemo(); if (v === "decisions") { stack = [["home"]]; show("decisions"); } else { stack = []; show("home"); } };
+document.addEventListener("visibilitychange", () => { if (document.hidden || demo) return; remind(); if (now.v === "home" || now.v === "decisions") show(now.v); });
+theme(); show(db.seen ? "home" : "intro"); remind(); post({ type: "ready" });
 }

@@ -1,13 +1,34 @@
+export interface Reminder {
+  id: string;
+  at: number;
+  title: string;
+  body: string;
+  view: "decisions" | "home";
+}
+
 /** Сообщения, которые веб-часть «Аругамамы» отправляет оболочке. */
 export type WebMessage =
   | { type: "save"; state: string }
   | { type: "speak"; text: string }
   | { type: "buzz"; ms: number }
   | { type: "theme"; dark: boolean }
+  | { type: "reminders"; items: Reminder[] }
+  | { type: "askNotify" }
+  | { type: "dial" }
   | { type: "ready" }
   | { type: "exit" };
 
 const MAX_STATE_LENGTH = 4_000_000;
+const MAX_REMINDERS = 60;
+
+const parseReminder = (value: unknown): Reminder | null => {
+  if (!value || typeof value !== "object") return null;
+  const { id, at, title, body, view } = value as Record<string, unknown>;
+  if (typeof id !== "string" || typeof title !== "string" || typeof body !== "string") return null;
+  if (typeof at !== "number" || !Number.isFinite(at)) return null;
+  if (view !== "decisions" && view !== "home") return null;
+  return { id: id.slice(0, 80), at, title: title.slice(0, 80), body: body.slice(0, 160), view };
+};
 
 export const parseWebMessage = (raw: string): WebMessage | null => {
   let value: unknown;
@@ -33,6 +54,18 @@ export const parseWebMessage = (raw: string): WebMessage | null => {
         : null;
     case "theme":
       return typeof message.dark === "boolean" ? { type: "theme", dark: message.dark } : null;
+    case "reminders":
+      return Array.isArray(message.items)
+        ? {
+            type: "reminders",
+            items: message.items
+              .map(parseReminder)
+              .filter((item): item is Reminder => item !== null)
+              .slice(0, MAX_REMINDERS),
+          }
+        : null;
+    case "askNotify":
+    case "dial":
     case "ready":
     case "exit":
       return { type: message.type };

@@ -56,8 +56,8 @@ test("чтения записаны каной и произносятся", () 
 
 test("в уроках есть верный ответ и существующая практика", () => {
   const targets = new Set([...content.PRACTICES.map((p) => p.id), "diary"]);
-  assert.equal(content.LESSONS.length, 10);
-  assert.equal(new Set(content.LESSONS.map((l) => l.id)).size, 10);
+  assert.equal(content.LESSONS.length, 11);
+  assert.equal(new Set(content.LESSONS.map((l) => l.id)).size, 11);
   for (const lesson of content.LESSONS) {
     assert.equal(lesson.cards.length, 3, lesson.id);
     assert.ok(lesson.a[lesson.ok], lesson.id);
@@ -77,6 +77,11 @@ test("мост принимает только известные сообщен
   assert.deepEqual(parseWebMessage('{"type":"exit"}'), { type: "exit" });
   assert.equal(parseWebMessage('{"type":"open","url":"x"}'), null);
   assert.equal(parseWebMessage("не json"), null);
+  const good = { id: "later-1", at: 5, title: "а", body: "б", view: "decisions" };
+  assert.deepEqual(
+    parseWebMessage(JSON.stringify({ type: "reminders", items: [good, { ...good, at: "x" }, { ...good, view: "url" }, null] })),
+    { type: "reminders", items: [good] },
+  );
 });
 
 test("сохранённое состояние не ломает начальный скрипт", () => {
